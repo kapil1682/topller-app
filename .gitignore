@@ -1,0 +1,9 @@
+# Never put secrets or business data in this repository
+*secret*
+*token*
+*.csv
+*.xlsx
+*.env
+.env*
+users*.csv
+logs/

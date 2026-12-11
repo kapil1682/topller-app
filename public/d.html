@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Topller dispatch</title>
+<link rel="icon" href="favicon.png">
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F3F4F6;color:#111827}
+.wrap{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.top{background:#1C2536;color:#fff;padding:18px 16px;display:flex;flex-direction:column;gap:4px}
+.brand{font-weight:700;letter-spacing:2px}.brand b{color:#E5483F}
+.top h1{margin:4px 0 0;font-size:21px}.top .p{font-size:14px;color:#CBD5E1}
+main{padding:12px;display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border-radius:12px;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:14px}
+.k{color:#4B5563;font-size:12px}.v{font-weight:600}
+.file{display:flex;align-items:center;gap:12px}
+.tag{width:44px;height:44px;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto}
+.fn{flex:1;display:flex;flex-direction:column;min-width:0}.fn b{font-size:15px;overflow-wrap:anywhere}.fn span{font-size:12px;color:#4B5563}
+a.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #1F3A5F;color:#1F3A5F;font-weight:600;font-size:14px;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.note{font-size:12px;color:#4B5563;line-height:1.5;padding:0 4px}
+.msg{font-size:15px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top"><div class="brand"><b>T</b> TOPLLER</div><h1 id="h">Your dispatch</h1><div class="p" id="party"></div></div>
+ <main id="main"><div class="card msg">Loading…</div></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(async function(){
+ const main=document.getElementById('main');
+ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const title=s=>String(s||'').toLowerCase().replace(/\b([a-z])/g,m=>m.toUpperCase());
+ const dmy=s=>s&&/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):(s||'');
+ const fail=t=>{main.innerHTML='<div class="card msg">'+t+'</div>';};
+ const k=(new URLSearchParams(location.search).get('k')||location.hash.slice(1)||'').replace(/[^A-Za-z0-9]/g,'');
+ if(k.length<8){fail('This link is not complete. Please open the full link from the WhatsApp message, or ask Topller to send it again.');return;}
+ try{
+  const sb=supabase.createClient('https://zerhrlboeoxzvsesxres.supabase.co','sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx',{auth:{persistSession:false}});
+  const {data,error}=await sb.rpc('dispatch_link',{p_token:k});
+  if(error)throw error;
+  if(!data){fail('This link has expired or is not valid. Please ask Topller to send the documents again.');return;}
+  const d=data.details||{},F=data.files||[];
+  if(d.kind==='bill'){document.getElementById('h').textContent='Your invoice';document.title='Topller invoice';}
+  document.getElementById('party').textContent=title(d.party)+(d.city?', '+title(d.city):'');
+  const COL={invoice:'#B91C1C',lr:'#B45309',pt:'#1D4ED8'},TAG={invoice:'PDF',lr:'LR',pt:'PT'};
+  const SUB={invoice:'PDF · opens on any phone',lr:'Copy of the transport receipt',pt:'Import it in your billing software to enter the bill without typing'};
+  const row=(kk,v)=>v?`<div><div class="k">${kk}</div><div class="v">${esc(v)}</div></div>`:'';
+  main.innerHTML=`<div class="card grid">${row('Invoice',d.bill)}${row('Invoice date',dmy(d.billdt))}${row('Pieces',d.pcs?d.pcs+' pcs':'')}${row('LR No.',d.lr)}${row('LR date',dmy(d.lrdt))}${d.transport?`<div style="grid-column:span 2"><div class="k">Transport</div><div class="v">${esc(title(d.transport))}</div></div>`:''}</div>
+  ${F.map(f=>`<div class="card file"><span class="tag" style="background:${COL[f.kind]||'#374151'}">${TAG[f.kind]||'FILE'}</span><span class="fn"><b>${esc(f.label||f.name)}</b><span>${esc(SUB[f.kind]||'')}</span></span>
+   <a class="btn" href="${esc(f.kind==='pt'?f.dl||f.url:f.url)}" ${f.kind==='pt'?'download':'target="_blank" rel="noopener"'}>${f.kind==='pt'?'Save':'Open'}</a></div>`).join('')||'<div class="card msg">No files on this dispatch yet.</div>'}
+  <div class="note">This page shows only this one ${d.kind==='bill'?'invoice':'dispatch'}. The link works until ${new Date(data.expires_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}. For a copy after that, please ask Topller.</div>`;
+ }catch(e){fail('Could not load the documents. Please check your internet and open the link again.');}
+})();
+</script>
+</body>
+</html>

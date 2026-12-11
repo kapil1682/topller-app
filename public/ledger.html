@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Account statement · Topller</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#16233a;--paper:#eef0f2;--card:#fff;--line:#dde1e6;--muted:#5e6878;--accent:#1f4e8c;--good:#2e7d4f;--bad:#b83a3a;--warn:#8a5a14}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+.head{background:var(--card);border-radius:14px;padding:18px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.head img{height:34px}
+.co{font-size:12px;color:var(--muted);margin-top:4px}
+h1{font:800 22px Archivo,sans-serif;margin:0}
+.sub{color:var(--muted);font-size:13px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.tile{background:var(--card);border-radius:12px;padding:12px}
+.tile .k{display:block;font-size:12px;color:var(--muted)}
+.tile .v{font:700 20px Archivo,sans-serif}
+.card{background:var(--card);border-radius:14px;padding:6px 0;margin:12px 0}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.open td{background:#f6f7f9;font-weight:600}
+tr.total td{font-weight:700;border-bottom:0}
+.small{font-size:11px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;border:0;border-radius:10px;padding:0 16px;font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer;background:var(--accent);color:#fff;text-decoration:none}
+.btn.ok{background:var(--good)}.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.reply{background:var(--card);border-radius:14px;padding:16px;margin:12px 0}
+textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:10px;font:15px "IBM Plex Sans",sans-serif}
+label{font-weight:600;display:block;margin-bottom:6px}
+.note{background:#fff7e8;color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px}
+.done{background:#e6f2eb;color:#1f5c3a;border-radius:10px;padding:12px;font-weight:600}
+.err{background:var(--card);border:1px solid var(--bad);border-radius:14px;padding:18px;margin-top:24px}
+.hidden{display:none}
+@media (max-width:520px){.tiles{grid-template-columns:1fr 1fr}.tiles .tile:last-child{grid-column:1/-1}}
+@media print{
+  body{background:#fff;font-size:12px}.wrap{max-width:none;padding:0}
+  .actions,.reply,.noprint{display:none!important}
+  .head,.tile,.card{border:1px solid var(--line)}
+  table{min-width:0}
+}
+.viewer{position:fixed;inset:0;background:#3a3f47;z-index:50;display:flex;flex-direction:column}
+.vbar{background:var(--ink);color:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px}
+.vbar .t{flex:1;text-align:center;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vbar button{background:none;border:0;color:#fff;font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;cursor:pointer}
+.vbody{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+.vbody img{display:block;width:100%;max-width:820px;margin:0 auto 12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.vfoot{background:var(--ink);padding:10px 12px;display:flex;gap:8px}
+.vfoot button{flex:1;min-height:50px;border-radius:12px;font:700 15px "IBM Plex Sans",sans-serif;cursor:pointer;border:1.5px solid #fff;background:transparent;color:#fff}
+.vfoot button.main{flex:1.3;background:#fff;color:var(--ink);border:0}
+.pdfbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn.line{background:var(--card);color:var(--accent);border:2px solid var(--accent)}
+body.viewing{overflow:hidden}
+@media print{body.viewing .wrap{display:none!important}body.viewing .viewer{position:static;background:#fff;display:block}body.viewing .vbar,body.viewing .vfoot{display:none}body.viewing .vbody{padding:0;overflow:visible}body.viewing .vbody img{box-shadow:none;margin:0;max-width:none;width:100%;page-break-after:always;break-after:page}body.viewing .vbody img:last-child{page-break-after:auto;break-after:auto}@page{size:A4;margin:6mm}}
+.pdfl{display:inline-block;margin-top:4px;font-size:13px;font-weight:600;color:#1F3A5F;text-decoration:underline;padding:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="sub">Loading your statement…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
+const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
+const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false}});
+const token=(location.hash||'').slice(1).replace(/[^A-Za-z0-9]/g,'');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const title=s=>String(s||'').toLowerCase().replace(/\b([a-z])/g,m=>m.toUpperCase());
+const dmy=s=>s?String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(0,4):'';
+const amt=v=>(Math.round(Math.abs(v)*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const bal=v=>Math.abs(v)<0.5?'0.00':amt(v)+(v>0?' Dr':' Cr');
+const fail=m=>{$('app').innerHTML=`<div class="err"><h1>Statement not available</h1><p>${esc(m)}</p><p class="sub">Topller Lifestyle Fashions Pvt Ltd</p></div>`;};
+
+async function load(){
+  if(token.length<20){fail('This link is not complete. Please open the full link sent to you on WhatsApp.');return;}
+  const [{data,error},bq]=await Promise.all([sb.rpc('get_ledger',{p_token:token}),sb.rpc('ledger_bills',{p_token:token}).then(r=>r,()=>({}))]);
+  const BILLS=(bq&&bq.data)||{};const bkey=d=>String(d||'').split('/')[0].replace(/\s/g,'').toUpperCase();
+  if(error){fail('Could not load the statement. Please check your internet and try again.');return;}
+  if(data.error){fail(data.error);return;}
+  const L=data.lines||[];const M=data.meta||{};
+  let run=0,dr=0,cr=0;
+  const PR=[];
+  const rows=L.map(l=>{const a=Number(l.amt)||0;run+=a;if(l.typ!=='Opening balance'){if(a>0)dr+=a;else cr+=-a;}
+    const part=[l.doc,l.lr?'LR '+l.lr:'',l.remark].filter(Boolean).join(' · ');PR.push({dt:dmy(l.dt),typ:l.typ,part,dr:a>0?amt(a):'',cr:a<0?amt(a):'',bal:bal(run),open:l.typ==='Opening balance'});
+    return `<tr class="${l.typ==='Opening balance'?'open':''}"><td>${dmy(l.dt)}</td><td>${esc(l.typ)}${part?`<div class="small">${esc(part)}</div>`:''}${l.typ==='Sales bill'&&BILLS[bkey(l.doc)]?`<div class="noprint"><a class="pdfl" href="${esc(BILLS[bkey(l.doc)])}" target="_blank" rel="noopener">Invoice PDF</a></div>`:''}</td><td class="n">${a>0?amt(a):''}</td><td class="n">${a<0?amt(a):''}</td><td class="n">${bal(run)}</td></tr>`;}).join('');
+  const fy=M.fyStart?`1 Apr ${M.fyStart} – ${dmy(M.asOf)}`:'This year';
+  const last=data.last_reply;
+  ST={party:title(data.party),city:title(data.city),fy,asOf:dmy(M.asOf),rows:PR,dr:amt(dr),cr:amt(cr),bal:bal(run),owe:run>0.5};
+  $('app').innerHTML=`
+  <div class="head"><div><img src="logo-wordmark.png" alt="Topller"><div class="co">Topller Lifestyle Fashions Pvt Ltd</div></div>
+    <div style="text-align:right"><h1>Account statement</h1><div class="sub">${esc(fy)}</div></div></div>
+  <div style="margin:14px 2px 0"><div style="font:700 18px Archivo,sans-serif">${esc(title(data.party))}</div><div class="sub">${esc(title(data.city))}</div></div>
+  <div class="tiles">
+    <div class="tile"><span class="k">Bills & debits</span><span class="v">₹${amt(dr)}</span></div>
+    <div class="tile"><span class="k">Payments & credits</span><span class="v">₹${amt(cr)}</span></div>
+    <div class="tile"><span class="k">Balance${run>0?' you owe':''}</span><span class="v" style="color:${run>0.5?'var(--bad)':'var(--good)'}">₹${bal(run)}</span></div>
+  </div>
+  <div class="card"><div class="tbl"><table>
+    <thead><tr><th>Date</th><th>Particulars</th><th class="n">Debit ₹</th><th class="n">Credit ₹</th><th class="n">Balance ₹</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="5">No entries this year.</td></tr>'}
+    <tr class="total"><td></td><td>Closing balance</td><td class="n">${amt(dr)}</td><td class="n">${amt(cr)}</td><td class="n">${bal(run)}</td></tr></tbody>
+  </table></div></div>
+  <p class="small">Statement from Topller's books as of ${esc(dmy(M.asOf))}. Payments made after this date will show in the next statement. Dr = amount due to Topller, Cr = amount in your favour.</p>
+  <div class="pdfbtns noprint"><button class="btn line" id="viewP">👁 View PDF</button><button class="btn" id="dlP">⬇ Download PDF</button></div>
+  <div class="actions noprint">
+    <button class="btn ok" id="okB">Balance is correct</button>
+    <button class="btn" id="diffB" style="background:#8a5a14">I have a difference</button>
+  </div>
+  ${last?`<div class="note noprint">Your last reply (${esc(dmy(String(last.at).slice(0,10)))}): ${last.kind==='ok'?'balance confirmed':'difference reported'}.</div>`:''}
+  <div class="reply hidden" id="diffBox"><label for="msg">What does not match?</label>
+    <textarea id="msg" placeholder="e.g. Payment of ₹50,000 on 10/11 by NEFT is not showing"></textarea>
+    <div style="margin-top:10px"><button class="btn" id="send">Send to Topller accounts</button></div></div>
+  <div id="result"></div>
+  <p class="small noprint">This link is private to your firm. It works till ${esc(dmy(String(data.expires).slice(0,10)))}.</p>`;
+  $('viewP').onclick=()=>viewPdf();$('dlP').onclick=e=>downloadPdf(e.target);
+  $('diffB').onclick=()=>{$('diffBox').classList.remove('hidden');$('msg').focus();};
+  $('okB').onclick=()=>reply('ok','');
+  $('send').onclick=()=>{const m=$('msg').value.trim();if(m.length<3){$('msg').focus();return;}reply('diff',m);};
+}
+let ST=null,PAGES=null,PDFB=null;
+const LOGO=new Image();LOGO.src='logo-wordmark.png';
+const fname=()=>'Topller-statement-'+String(ST.party).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'.pdf';
+/* draw the statement on A4 pages (same look on every phone; the PDF is made from these pages) */
+async function pages(){if(PAGES)return PAGES;try{await document.fonts.ready;}catch(e){}if(!LOGO.complete){try{await LOGO.decode();}catch(e){}}
+ const W=1240,H=1754,M=60,F=(w,sz)=>`${w} ${sz}px "IBM Plex Sans", Arial, sans-serif`,RH=46;const out=[];const R=ST.rows;let i=0,pg=0;
+ const cols=[M,M+150,W-M-620,W-M-430,W-M-235,W-M];const DX=cols[3],CX=cols[4],BX=cols[5];
+ do{pg++;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='middle';
+  const t=(s,X,Y,font,al,mw,col)=>{x.font=font;x.textAlign=al||'left';x.fillStyle=col||'#16233a';s=String(s==null?'':s);if(mw){while(s.length>1&&x.measureText(s).width>mw)s=s.slice(0,-2)+'…';}x.fillText(s,X,Y);};
+  let y=M;if(LOGO.naturalWidth){const h=50;x.drawImage(LOGO,M,y,h*LOGO.naturalWidth/LOGO.naturalHeight,h);}
+  t('Account statement',W-M,y+14,F(700,34),'right');t(ST.fy,W-M,y+52,F(400,22),'right',0,'#5e6878');t('Topller Lifestyle Fashions Pvt Ltd',M,y+80,F(400,20),'left',0,'#5e6878');
+  y+=130;t(ST.party,M,y,F(700,30),'left',W-2*M);if(ST.city)t(ST.city,M,y+36,F(400,22),'left',0,'#5e6878');
+  if(pg===1){y+=80;const bw=(W-2*M-40)/3;[['Bills & debits','₹'+ST.dr,'#16233a'],['Payments & credits','₹'+ST.cr,'#16233a'],['Balance'+(ST.owe?' you owe':''),'₹'+ST.bal,ST.owe?'#b3261e':'#2e7d4f']].forEach(([k,v,col],j)=>{const bx=M+j*(bw+20);x.fillStyle='#f3f5f7';x.fillRect(bx,y,bw,96);t(k,bx+18,y+28,F(400,20),'left',0,'#5e6878');t(v,bx+18,y+64,F(700,28),'left',bw-30,col);});y+=130;}
+  else y+=70;
+  x.fillStyle='#16233a';x.fillRect(M,y,W-2*M,3);y+=26;[['Date',cols[0],'left'],['Particulars',cols[1],'left'],['Debit ₹',DX,'right'],['Credit ₹',CX,'right'],['Balance ₹',BX,'right']].forEach(([h,X,al])=>t(h,X,y,F(600,20),al,0,'#5e6878'));
+  y+=22;x.fillStyle='#c9ced6';x.fillRect(M,y,W-2*M,2);y+=8;
+  const bottom=H-M-140;
+  while(i<R.length&&y+RH<=bottom){const r=R[i];const two=!!r.part;const h=two?RH+22:RH;if(y+h>bottom)break;
+   if(r.open){x.fillStyle='#f6f7f9';x.fillRect(M,y,W-2*M,h);}
+   const yy=y+(two?24:h/2);t(r.dt,cols[0],yy,F(r.open?600:400,21));t(r.typ,cols[1],yy,F(r.open?600:500,21),'left',cols[2]-cols[1]);if(two)t(r.part,cols[1],yy+28,F(400,17),'left',cols[2]-cols[1]+60,'#5e6878');
+   t(r.dr,DX,yy,F(400,21),'right');t(r.cr,CX,yy,F(400,21),'right');t(r.bal,BX,yy,F(600,21),'right');
+   y+=h;x.fillStyle='#e3e6ea';x.fillRect(M,y-1,W-2*M,1);i++;}
+  if(i>=R.length){y+=10;x.fillStyle='#16233a';x.fillRect(M,y,W-2*M,2);y+=30;t('Closing balance',cols[1],y,F(700,22));t(ST.dr,DX,y,F(700,21),'right');t(ST.cr,CX,y,F(700,21),'right');t(ST.bal,BX,y,F(700,22),'right',0,ST.owe?'#b3261e':'#2e7d4f');
+   t(`Statement from Topller's books as of ${ST.asOf}. Dr = amount due to Topller, Cr = amount in your favour.`,M,y+60,F(400,18),'left',W-2*M,'#5e6878');}
+  t('Page '+pg,W-M,H-M,F(400,18),'right',0,'#5e6878');t('Topller Lifestyle Fashions Pvt Ltd',M,H-M,F(400,18),'left',0,'#5e6878');
+  out.push(c);}while(i<R.length);
+ PAGES=out;return out;}
+async function pdfBlob(){if(PDFB)return PDFB;const P=await pages();const imgs=[];
+ for(const c of P)imgs.push({w:c.width,h:c.height,jpg:new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',0.9))).arrayBuffer())});
+ const mg=0,enc=new TextEncoder(),parts=[],offs=[];let len=0;const add=b=>{if(typeof b==='string')b=enc.encode(b);parts.push(b);len+=b.length;};
+ const obj=(n,body)=>{offs[n]=len;add(`${n} 0 obj\n`);body();add('\nendobj\n');};const N=imgs.length,last=2+N*3;add('%PDF-1.4\n');
+ obj(1,()=>add('<< /Type /Catalog /Pages 2 0 R >>'));obj(2,()=>add(`<< /Type /Pages /Kids [${imgs.map((_,k)=>(3+k*3)+' 0 R').join(' ')}] /Count ${N} >>`));
+ imgs.forEach((im,k)=>{const pg=3+k*3,io=pg+1,co=pg+2;const PW=595,PH=842;const sc=Math.min(PW/im.w,PH/im.h),w=im.w*sc,h=im.h*sc,ox=(PW-w)/2,oy=PH-h;
+  const content=`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${ox.toFixed(2)} ${oy.toFixed(2)} cm /Im0 Do Q`;
+  obj(pg,()=>add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${io} 0 R >> >> /Contents ${co} 0 R >>`));
+  obj(io,()=>{add(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpg.length} >>\nstream\n`);add(im.jpg);add('\nendstream');});
+  obj(co,()=>add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));});
+ const xref=len;add(`xref\n0 ${last+1}\n0000000000 65535 f \n`+Array.from({length:last},(_,k)=>String(offs[k+1]).padStart(10,'0')+' 00000 n \n').join(''));
+ add(`trailer\n<< /Size ${last+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);PDFB=new Blob(parts,{type:'application/pdf'});return PDFB;}
+async function downloadPdf(btn){const t=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Making PDF…';}
+ try{const b=await pdfBlob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fname();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+ catch(e){alert('Could not make the PDF. Please try again.');}if(btn){btn.disabled=false;btn.textContent=t;}}
+async function sharePdf(btn){try{const b=await pdfBlob();const f=new File([b],fname(),{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Account statement · Topller'});}else downloadPdf(btn);}catch(e){if(e&&e.name!=='AbortError')downloadPdf(btn);}}
+async function viewPdf(){const v=document.createElement('div');v.className='viewer';v.id='viewer';
+ v.innerHTML=`<div class="vbar"><button id="vClose">✕ Close</button><div class="t">Statement · ${esc(ST.party)}</div><div id="vPg" style="font-size:12px;color:#c9d2de;min-width:40px;text-align:right"></div></div>
+ <div class="vbody" id="vBody"><p style="color:#c9d2de;text-align:center">Making the statement…</p></div>
+ <div class="vfoot"><button id="vPrint">🖨 Print</button><button id="vShare">Share</button><button class="main" id="vDl">⬇ Download</button></div>`;
+ document.body.appendChild(v);document.body.classList.add('viewing');
+ $('vClose').onclick=()=>{v.remove();document.body.classList.remove('viewing');};
+ $('vDl').onclick=e=>downloadPdf(e.target);$('vShare').onclick=e=>sharePdf(e.target);$('vPrint').onclick=()=>window.print();
+ const P=await pages();$('vBody').innerHTML=P.map((c,k)=>`<img alt="Statement page ${k+1}" src="${c.toDataURL('image/jpeg',0.9)}">`).join('');$('vPg').textContent=P.length+(P.length>1?' pages':' page');}
+async function reply(kind,msg){
+  ['okB','diffB'].forEach(i=>$(i).disabled=true);if($('send'))$('send').disabled=true;
+  const {data,error}=await sb.rpc('ledger_reply',{p_token:token,p_kind:kind,p_message:msg});
+  $('result').innerHTML=error?`<div class="err" style="margin-top:12px">${esc(error.message||'Could not send. Please try again.')}</div>`:`<div class="done">${esc(data)}</div>`;
+  if(error)['okB','diffB'].forEach(i=>$(i).disabled=false);else $('diffBox').classList.add('hidden');
+}
+load();
+</script>
+</body>
+</html>
