@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=92;
+const APP_V=93;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -931,9 +931,16 @@ VIEWS.expo=function(){if(EXL.step==='scan'&&!EXL.party&&!EXL.shop)EXL.step='shop
   <input type="search" id="exPq" placeholder="Or search existing party / city" value="${esc(EXL.pq)}">
   ${L.length?`<div class="card">${L.map(p=>`<div class="row click" data-exp="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.state?' · '+esc(title(p.state)):''}${p.far?' · '+(p.agent?esc(title(p.agent))+'&#39;s party':'other area'):''}</div></div><div class="r"><span class="pill ${p.far?'p-muted':'p-acc'}">Select</span></div></div>`).join('')}</div>`:qq?(exIsOn()&&qq.length>=2&&!EXH.res[EXL.event+'|'+qq]?'<div class="sub">Searching all parties…</div>':'<div class="sub">No party found. Use "New shop".</div>'):''}
   ${exIsOn()?'<div class="sub" style="font-size:12px">Exhibition is on: parties of every state and agent can be found. The order counts for the party&#39;s own salesperson / agent.</div>':''}`;}
- if(EXL.step==='newshop'){const s=EXL.shop||{};const f=(id,l,v,a)=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600">${l}<input id="${id}" value="${esc(v||'')}" ${a||''} style="min-height:44px"></label>`;
+ if(EXL.step==='newshop'){const s=EXL.draft||EXL.shop||{};const f=(id,l,v,a)=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600">${l}<input id="${id}" value="${esc(v||'')}" ${a||''} style="min-height:44px"></label>`;
   return head+`<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">New shop</div>
-  ${f('exS1','Shop name *',s.shop)}${f('exS2','Mobile *',s.mobile,'inputmode="tel"')}${f('exS3','City *',s.city)}${f('exS4','State',s.state)}${f('exS5','Owner name',s.owner)}${f('exS6','GST no.',s.gstin)}
+  <div style="display:flex;gap:8px"><button class="btn" data-ex="ocrcam" style="flex:2;min-height:56px">📷 Scan GST certificate / visiting card</button><button class="btn ghost" data-ex="ocrgal" style="flex:1" title="Pick a photo from the gallery">🖼 Gallery</button></div>
+  <input type="file" id="exOcrCam" accept="image/*" capture="environment" hidden><input type="file" id="exOcrGal" accept="image/*" hidden>
+  <div id="exOcr" class="sub"></div><div id="exDup"></div>
+  ${f('exS1','Shop name *',s.shop)}${f('exS2','Mobile *',s.mobile,'inputmode="tel"')}${f('exS3','City *',s.city)}${f('exS4','State *',s.state)}
+  ${OPTS.role==='agent'?'':f('exS8','Agent *',s.agent,'list="exAgL" autocomplete="off" placeholder="Agent of this state / city"')+'<datalist id="exAgL"></datalist>'}${f('exS9','Salesman *',s.salesman,'list="exSmL" autocomplete="off" placeholder="Salesman of this state"')}<datalist id="exSmL"></datalist>
+  <div id="exArea" class="sub" style="font-size:12px"></div>
+  ${f('exS5','Owner name',s.owner)}${f('exS6','GST no.',s.gstin,'autocapitalize="characters"')}
+  <div id="exGstMsg"></div>${f('exS7','Address',s.address)}
   <div class="sub" id="exSm" style="color:var(--bad)"></div><button class="btn" data-ex="shopok">Next: scan samples</button><button class="btn ghost" data-ex="back">Back</button></div>`;}
  const t=exTot();const who=EXL.party?title(EXL.party.party)+(EXL.party.city?', '+title(EXL.party.city):''):title(EXL.shop.shop)+', '+title(EXL.shop.city)+' (new shop)';
  const G=Object.values(EXL.lines).filter(g=>Object.values(g.q).some(v=>v>0)).sort((a,b)=>b.at-a.at);
@@ -1109,6 +1116,126 @@ async function exScan(onHit,onFail){const ov=document.createElement('div');ov.st
   if(txt){const it=exParse(txt);if(it){try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}end();exBeep();(onHit||exDesignSheet)(it);return;}ov.querySelector('#exSt').textContent='This is not a Topller tag';}
   setTimeout(tick,det?120:200);};tick();}
 function exBeep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator();o.frequency.value=1200;o.connect(a.destination);o.start();o.stop(a.currentTime+0.09);}catch(e){}}
+// ===== Card / GST certificate reader (free, on the phone) =====
+const GST_ST={'01':'Jammu And Kashmir','02':'Himachal Pradesh','03':'Punjab','04':'Chandigarh','05':'Uttarakhand','06':'Haryana','07':'Delhi','08':'Rajasthan','09':'Uttar Pradesh','10':'Bihar','11':'Sikkim','12':'Arunachal Pradesh','13':'Nagaland','14':'Manipur','15':'Mizoram','16':'Tripura','17':'Meghalaya','18':'Assam','19':'West Bengal','20':'Jharkhand','21':'Odisha','22':'Chhattisgarh','23':'Madhya Pradesh','24':'Gujarat','25':'Daman And Diu','26':'Dadra And Nagar Haveli And Daman And Diu','27':'Maharashtra','29':'Karnataka','30':'Goa','31':'Lakshadweep','32':'Kerala','33':'Tamil Nadu','34':'Puducherry','35':'Andaman And Nicobar Islands','36':'Telangana','37':'Andhra Pradesh','38':'Ladakh','97':'Other Territory'};
+const GSTC='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function gstShape(g){return /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g);}
+function gstOk(g){g=String(g||'').toUpperCase().replace(/\s/g,'');if(!gstShape(g)||!GST_ST[g.slice(0,2)])return false;let s=0;for(let i=0;i<14;i++){const v=GSTC.indexOf(g[i])*(i%2?2:1);s+=Math.floor(v/36)+v%36;}return GSTC[(36-s%36)%36]===g[14];}
+function gstInfo(g){g=String(g||'').toUpperCase().replace(/\s/g,'');return {gstin:g,ok:gstOk(g),shape:gstShape(g),state:GST_ST[g.slice(0,2)]||'',pan:g.slice(2,12)};}
+// OCR often mixes O/0, I/1, S/5, B/8 … fix by position, then the check digit decides
+// OCR often mixes O/0, I/1, S/5/8, B/8 … try the likely swaps by position; the check digit decides
+const OC_D={O:'0',D:'0',Q:'0',U:'0',C:'0',I:'1',L:'1',J:'1',T:'7',Z:'2',S:'58',B:'8',G:'6',A:'4',E:'8'};
+const OC_L={'0':'OD','1':'IL','2':'Z','5':'S','8':'B','6':'G','4':'A','7':'T'};
+function gstVariants(w){const D=[0,1,7,8,9,10],L=[2,3,4,5,6,11];const opts=[];for(let i=0;i<15;i++){const c=w[i];let o=[c];if(D.includes(i)&&OC_D[c])o=OC_D[c].split('');else if(L.includes(i)&&OC_L[c])o=OC_L[c].split('');else if(i===13&&c!=='Z')o=['Z'];else if((i===12||i===14)&&c==='O')o=['0','O'];opts.push(o);}
+ let out=[''];for(const o of opts){const n=[];for(const p of out)for(const c of o)n.push(p+c);out=n;if(out.length>256)break;}return out;}
+function findGst(text){const up=String(text).toUpperCase();const lines=up.split(/\n/);let best=null;
+ const tryRun=(run,near)=>{for(let i=0;i+15<=run.length;i++){const ws=[run.slice(i,i+15)];const w16=run.slice(i,i+16);if(w16.length===16)for(let k=12;k<16;k++)ws.push(w16.slice(0,k)+w16.slice(k+1));
+   for(const w of ws){if(!/^[0-9OSDQIL][0-9OSDQILBZ]/.test(w))continue;for(const c of gstVariants(w)){if(gstOk(c))return {gstin:c,ok:true};if(near&&!best&&gstShape(c)&&GST_ST[c.slice(0,2)])best={gstin:c,ok:false};}}}return null;};
+ const order=lines.map((l,i)=>({l,i,g:/G\s*S\s*T|GSTIN|GST\s*NO|REGISTRATION/.test(l)?0:1})).sort((a,b)=>a.g-b.g||a.i-b.i);
+ for(const {l,i,g} of order){const run=(l+' '+(g===0&&lines[i+1]?lines[i+1]:'')).replace(/[^A-Z0-9]/g,'');const r=tryRun(run,g===0);if(r)return r;}
+ return tryRun(up.replace(/[^A-Z0-9]/g,''),false)||best;}
+function findMobiles(text){const out=[];const t=String(text).replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0');
+ const re=/(?:\+?\s*9\s*1[\s\-.]*|\b0)?([6-9](?:[\s\-.]?\d){9})(?![\d])/g;let m;
+ while((m=re.exec(t))){const d=m[1].replace(/\D/g,'');const before=t.slice(Math.max(0,m.index-1),m.index);if(/\d/.test(before)&&!/^(\+|0|9)/.test(m[0]))continue;if(d.length===10&&!out.includes(d))out.push(d);}
+ return out;}
+function findPin(text,skip){const re=/(?<![\d])([1-9]\d{2})\s?(\d{3})(?![\d])/g;let m,c=[];while((m=re.exec(text))){const p=m[1]+m[2];if(skip.some(s=>s.includes(p)))continue;const ctx=text.slice(Math.max(0,m.index-25),m.index+10);c.push({p,score:(/pin|[-–]\s*$/i.test(text.slice(Math.max(0,m.index-6),m.index))?2:0)+(/[A-Za-z]{3,}/.test(ctx)?1:0),i:m.index});}
+ c.sort((a,b)=>b.score-a.score||b.i-a.i);return c.length?c[0].p:'';}
+const SHOPW=/GARMENT|MENSWEAR|MEN'?S\s*WEAR|\bMENS?\b|FASHION|CLOTH|COLLECTION|TRADERS?|TRADING|STORES?|EMPORIUM|DRESS|\bWEAR\b|TEXTILE|BOUTIQUE|CREATION|ENTERPRISE|CENT(?:RE|ER)|\bHOUSE\b|\bMART\b|BAZAA?R\b|READYMADE|SUITING|\bHUB\b|\bPOINT\b|STUDIO|SONS\b|BROTHERS|BROS\b|SHOPP?E?\b|SELECTION|STYLE|\bJEANS\b|APPAREL|OUTFIT|KAPDA|VASTRA|\bTAILOR|AGENC(?:Y|IES)|\bCO\.?$|\bLLP\b|PVT|LIMITED|\bLTD\b|ZONE|WORLD|PALACE|PARADISE|GALLERY/i;
+const ADDRW=/\bROAD\b|\bRD\b|MARKET|\bBAZA+R\b|NAGAR|SHOP\s*NO|\bNEAR\b|\bOPP|STREET|\bST\.|CHOWK|GALI|COMPLEX|PLAZA|FLOOR|MARG|SECTOR|COLONY|\bLANE\b|\bPETH\b|\bGANJ\b|\bPURA\b|\bWARD\b|BLOCK|BUILDING|\bPLOT\b|\bNO\.?\s*\d|DIST|TEHSIL|\bTAL\b|PIN|MAIN|STATION|\bBUS\b|CIRCLE|SQUARE|\bH\.?\s*NO/i;
+const JUNK=/@|WWW|HTTP|\.COM|\b(PHONE|MOB|MOBILE|CELL|TEL|PH|FAX|M)\b\.?\s*[:\-]?\s*[+\d]|\b(PHONE|MOBILE|EMAIL|FAX)\b|E-MAIL|GST|DEALS?\s+IN|SPECIALIST|WHATSAPP|DATE|CERTIFICATE|GOVERNMENT|INDIA|FORM|REGISTRATION|PARTICULARS|\bTYPE\b|\bPERIOD\b|VALIDITY|SIGNATURE|DESIGNATION|JURISDICTION|APPROV/i;
+function clean(l){return String(l||'').replace(/[|_~*•·"“”«»=<>{}\[\]\\]/g,' ').replace(/\s+/g,' ').replace(/^[\s\-–:,.;']+|[\s\-–:,;']+$/g,'').trim();}
+function cityBefore(text,pin){if(!pin)return '';const i=text.replace(/(\d{3})\s(\d{3})/g,'$1$2').indexOf(pin);if(i<0)return '';const pre=text.replace(/(\d{3})\s(\d{3})/g,'$1$2').slice(Math.max(0,i-60),i).split('\n').pop();const ST=Object.values(GST_ST).map(x=>x.toUpperCase());const w=clean(pre.replace(/\(.*?\)|PIN(CODE)?|[-–:.,]/gi,' ')).split(' ').filter(x=>/^[A-Za-z]{3,}$/.test(x)&&!ADDRW.test(x)&&!ST.includes(x.toUpperCase())&&!/^(DIST|DISTRICT|STATE|INDIA|RAJ|MAH|GUJ|UP|MP)$/i.test(x));return w.length?w[w.length-1]:'';}
+function knownCity(text,cities){const up=' '+String(text).toUpperCase().replace(/[^A-Z]+/g,' ')+' ';let best='';(cities||[]).forEach(c=>{c=String(c||'').toUpperCase().trim();if(c.length>=4&&c.length>best.length&&up.includes(' '+c+' '))best=c;});return best;}
+function labelVal(lines,re,stop){for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){let v=clean(lines[i].slice(m.index+m[0].length).replace(/^\s*(OF\s+BUSINESS|,?\s*IF\s+ANY|NAME)?\s*[:\-.]?/i,''));if(!v||v.length<3)v=clean(lines[i+1]||'');if(stop&&stop.test(v))v='';return v;}}return '';}
+function readDoc(text,cities){const T=String(text||'').replace(/\r/g,'');const lines=T.split('\n').map(clean).filter(Boolean);const res={kind:'card'};
+ const g=findGst(T);if(g){res.gstin=g.gstin;res.gstOk=g.ok;if(g.ok)res.state=GST_ST[g.gstin.slice(0,2)]||'';}
+ const mob=findMobiles(T);res.mobiles=mob;res.mobile=mob[0]||'';
+ const em=T.match(/[A-Za-z0-9._%+-]+\s?@\s?[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);if(em)res.email=em[0].replace(/\s/g,'').toLowerCase();
+ res.pin=findPin(T,mob.concat(res.gstin?[res.gstin]:[]));
+ const isCert=/REG-?0?6|CERTIFICATE\s+OF\s+REGISTRATION|LEGAL\s+NAME|PRINCIPAL\s+PLACE/i.test(T);
+ if(isCert){res.kind='gst';const st=/^(\d+\.?\s*)?(TRADE|CONSTITUTION|ADDRESS|DATE|TYPE|PERIOD|LEGAL)/i;
+  res.legal=labelVal(lines,/LEGAL\s*NAME/i,st);res.trade=labelVal(lines,/TRADE\s*NAME/i,st);
+  const ci=lines.findIndex(l=>/CONSTITUTION/i.test(l));if(ci>=0)res.constitution=clean((lines[ci].split(/BUSINESS/i)[1]||lines[ci+1]||'').replace(/^[\s:.\-]+/,''));
+  const ai=lines.findIndex(l=>/PRINCIPAL\s*PLACE|ADDRESS\s+OF/i.test(l));if(ai>=0){const a=[];let first=clean(lines[ai].replace(/.*?PLACE\s+OF\s+BUS(?:INESS|INE|IN[A-Za-z](?=[^A-Za-z]))?[^A-Za-z0-9]*/i,''));if(first&&!/ADDRESS|PRINCIPAL/i.test(first))a.push(first);for(let j=ai+1;j<lines.length&&a.length<4;j++){if(/^\d+\.\s|DATE\s+OF|PERIOD|TYPE\s+OF|PARTICULARS/i.test(lines[j]))break;a.push(lines[j]);}res.address=a.join(', ');}
+  const ni=lines.findIndex(l=>/^\s*(\d+\s*)?NAME\s*[:.]/i.test(l)&&!/LEGAL|TRADE/i.test(l));if(ni>=0)res.owner=clean(lines[ni].replace(/^\s*(\d+\s*)?NAME\s*[:.]?/i,''));
+  if(!res.owner&&/PROPRIETOR/i.test(res.constitution||''))res.owner=res.legal;
+  res.shop=res.trade||res.legal;}
+ else{ // visiting card
+  let best=null;lines.forEach((l,i)=>{if(l.length<3||l.length>48||JUNK.test(l))return;const letters=(l.match(/[A-Za-z]/g)||[]).length;if(letters<3||(l.match(/\d/g)||[]).length>2)return;if(ADDRW.test(l)&&!SHOPW.test(l))return;
+   const caps=(l.match(/[A-Z]/g)||[]).length/letters;let s=(SHOPW.test(l)?6:0)+(caps>.8?2:0)+(i<3?1.5:0)-(i*.15)-(/PROP|MR\.|SHRI|OWNER/i.test(l)?8:0)-(l.split(' ').length>6?2:0);if(!best||s>best.s)best={l,s};});
+  if(best)res.shop=best.l.replace(/^(M\/S\.?|MESSRS\.?)\s*/i,'');
+  const ol=lines.find(l=>/\b(PROP(RIETOR)?|PROPR?\.?|OWNER|PARTNER|DIRECTOR|MR\.?|SHRI|SH\.)\b/i.test(l)&&!JUNK.test(l.replace(/MOB.*$/i,'')));
+  if(ol)res.owner=clean(ol.replace(/\(?\b(PROP(RIETOR)?|PROPR?\.?|OWNER|PARTNER|DIRECTOR)\b\)?\.?\s*[:\-.]?/ig,' ').replace(/\b(MOB|MOBILE|PH|CELL|M)\b\.?\s*[:\-]?\s*[+\d].*$/i,'').replace(/[\d+]+/g,' '));
+  if(!res.owner){const nl=lines.find(l=>l!==best?.l&&!JUNK.test(l)&&!ADDRW.test(l)&&!SHOPW.test(l)&&/^[A-Z][a-z]+(\s[A-Z][a-z]*\.?){1,3}$/.test(l));if(nl)res.owner=nl;}
+  const ad=lines.filter(l=>(ADDRW.test(l)||(res.pin&&l.replace(/\s/g,'').includes(res.pin)))&&!/@|WWW|GST/i.test(l)&&l!==res.shop).slice(0,3);if(ad.length)res.address=ad.join(', ').replace(/\b(ADDRESS|ADD|ADDR)\s*[:.\-]\s*/i,'');}
+ res.city=knownCity(T,cities)||cityBefore(T,res.pin);
+ ['shop','owner','address','city','legal','trade'].forEach(k=>{if(res[k])res[k]=clean(res[k]).slice(0,k==='address'?200:60);});
+ return res;}
+
+let OCRW=null;
+function ocrLib(){return window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>{sc.remove();no(new Error('Could not load the reader. Internet is needed the first time.'));};document.head.appendChild(sc);});}
+async function ocrImage(file,say){const url=URL.createObjectURL(file);const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open the photo'));i.src=url;});
+ const k=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.25)';x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+ say('Getting the reader ready…');await ocrLib();if(!OCRW){say('Getting the reader ready (first time can take ~30 sec)…');OCRW=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')say('Reading the photo… '+Math.round(m.progress*100)+'%');}});}
+ say('Reading the photo…');const r=await OCRW.recognize(c);return r.data.text||'';}
+function exFill(id,v,force){const e=document.getElementById(id);if(!e||!v)return false;if(e.value.trim()&&!force&&!e.dataset.ocr)return false;e.value=v;e.dataset.ocr='1';e.style.background='#eaf2fd';e.style.borderColor='#9bbbe6';e.style.color='#16233a';return true;}
+async function pinCity(pin){if(!pin)return '';try{const ac=new AbortController();setTimeout(()=>ac.abort(),4000);const r=await fetch('https://api.postalpincode.in/pincode/'+pin,{signal:ac.signal});const j=await r.json();const po=j&&j[0]&&j[0].PostOffice&&j[0].PostOffice[0];return po?String(po.District||'').toUpperCase():'';}catch(e){return '';}}
+async function exOcrRun(file){const box=document.getElementById('exOcr');const say=t=>{if(box)box.innerHTML='<b>⏳</b> '+esc(t);};
+ const v=id=>{const e=document.getElementById(id);return e?e.value.trim():'';};
+ try{const text=await ocrImage(file,say);const cities=[...new Set(PARTIES.map(p=>p.city).filter(Boolean))];const d=readDoc(text,cities);
+  if(!d.city&&d.pin){say('Finding the city from pincode '+d.pin+'…');d.city=await pinCity(d.pin);}
+  const got=[];const F=(id,val,lab,force)=>{if(exFill(id,val,force))got.push(lab);};
+  F('exS1',String(d.shop||'').toUpperCase(),'shop name');F('exS2',d.mobile,'mobile');F('exS3',String(d.city||'').toUpperCase(),'city');F('exS4',String(d.state||'').toUpperCase(),'state');F('exS5',d.owner,'owner');
+  if(d.gstin){const gi=document.getElementById('exS6');if(gi&&(!gi.value.trim()||!gstOk(gi.value)||gi.dataset.ocr))F('exS6',d.gstin,'GST no.',true);}
+  F('exS7',[d.address,d.pin&&!String(d.address||'').replace(/\s/g,'').includes(d.pin)?'PIN '+d.pin:'',d.email].filter(Boolean).join(', '),'address');
+  EXL.draft={shop:v('exS1'),mobile:v('exS2'),city:v('exS3'),state:v('exS4'),owner:v('exS5'),gstin:v('exS6'),address:v('exS7')};
+  const other=(d.mobiles||[]).slice(1);
+  if(box)box.innerHTML=got.length?`<span style="color:var(--good)"><b>✓ Filled from the photo:</b> ${esc(got.join(', '))}.</span> Please check every box (blue = read from photo) and correct anything wrong.${other.length?'<br>Other numbers on it: '+other.map(esc).join(', '):''}${d.kind==='card'&&!d.gstin?'<br>No GST number found. You can also scan the GST certificate.':''}`
+   :'<span style="color:var(--warn)"><b>Could not read details from this photo.</b></span> Take the photo closer, flat, in good light, or type the details.';
+  exGstShow(true);exAreaLoad(true);}
+ catch(e){if(box)box.innerHTML='<span style="color:var(--bad)">'+esc(e.message||String(e))+'</span> You can type the details.';}}
+function exGstShow(check){const gi=document.getElementById('exS6'),m=document.getElementById('exGstMsg');if(!gi||!m)return;const gv=gi.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(!gv){m.innerHTML='';exDupShow('',check);return;}
+ if(gv.length<15){m.innerHTML=`<div class="sub">${gv.length}/15 characters</div>`;exDupShow('',check);return;}
+ const I=gstInfo(gv);
+ if(!I.ok){m.innerHTML=`<div style="background:#fbe9e9;color:#16233a;border:1px solid #edc0c0;border-radius:10px;padding:9px 11px;font-size:13px"><b>⚠ This GST number is not valid.</b> One or more characters are wrong (check 0/O, 1/I, 5/S, 8/B). Please correct it.</div>`;exDupShow('',check);return;}
+ const st=document.getElementById('exS4');if(st&&!st.value.trim())exFill('exS4',I.state.toUpperCase());
+ m.innerHTML=`<div style="background:#e6f4ea;color:#16233a;border:1px solid #b5dcc2;border-radius:10px;padding:9px 11px;font-size:13px;display:flex;flex-direction:column;gap:6px"><div><b>✓ GST number is correct</b> · ${esc(I.state)} · PAN ${esc(I.pan)}</div>
+  <div style="font-size:12px;color:#3d4757">Active or cancelled? Check free on the government GST site: tap below (the number gets copied), paste it there, type the captcha, Search. Look at <b>Status</b> and the name.</div>
+  <button class="btn ghost" data-ex="gstportal" data-g="${esc(gv)}" style="min-height:40px">Check Active / Cancelled on GST portal ↗</button></div>`;
+ m.querySelector('[data-ex="gstportal"]').onclick=e=>{e.preventDefault();exGstPortal(gv);};
+ exDupShow(gv,check);}
+function exGstPortal(gv){try{navigator.clipboard&&navigator.clipboard.writeText(gv);}catch(e){}window.open('https://services.gst.gov.in/services/searchtp','_blank','noopener');}
+function exDupBind(box){box.querySelectorAll('[data-ex="dupbook"]').forEach(b=>b.onclick=e=>{e.preventDefault();const p=PARTIES.find(x=>x.party_key===b.dataset.k)||(EXH.dupres||[]).find(x=>x.party_key===b.dataset.k);if(p){EXL.party=p;EXL.shop=null;EXL.draft=null;EXL.step='scan';exSave();go('expo');}});}
+function last10(x){return String(x||'').split(/[,/;]|\s{2,}/).map(t=>t.replace(/\D/g,'').slice(-10)).filter(t=>t.length===10);}
+async function exDupShow(gv,remote){const box=document.getElementById('exDup');if(!box)return;const mob=(document.getElementById('exS2')||{}).value||'';const m10=mob.replace(/\D/g,'').slice(-10);
+ let hits=[];if(gv)hits=PARTIES.filter(p=>String(p.gstin||'').toUpperCase()===gv).map(p=>({p,why:'Same GST number'}));
+ if(!hits.length&&m10.length===10)hits=PARTIES.filter(p=>last10(p.mobile).includes(m10)).map(p=>({p,why:'Same mobile number'}));
+ const row=({p,why})=>`<div class="row"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.state?' · '+esc(title(p.state)):''} · ${esc(why)}</div></div><div class="r"><button class="btn" data-ex="dupbook" data-k="${esc(p.party_key)}" style="padding:7px 10px">Book for this</button></div></div>`;
+ if(hits.length){box.innerHTML=`<div style="background:#fdf3e2;color:#16233a;border:1px solid #ecd3a4;border-radius:10px;padding:9px 11px"><b>Already our party?</b><div style="font-size:12px">Do not create a new shop if it is one of these:</div>${hits.slice(0,3).map(row).join('')}</div>`;exDupBind(box);return;}
+ box.innerHTML='';
+ if(remote&&exIsOn()){const nm=((document.getElementById('exS1')||{}).value||'').trim();const q=nm.split(/\s+/).filter(w=>w.length>=3&&!/^(M\/S|THE|AND|SHREE|SHRI|NEW|SRI)$/i.test(w))[0];if(!q)return;
+  try{const {data}=await SB.rpc('expo_parties',{p_event:EXL.event,p_q:q});const L=(data||[]).filter(p=>p.party).slice(0,3);EXH.dupres=L;
+   const b2=document.getElementById('exDup');if(L.length&&b2)b2.innerHTML=`<div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px"><div class="sub">Similar names already with us. If it is one of these, book for it:</div>${L.map(p=>row({p,why:p.mine?'Your party':(p.agent?title(p.agent)+'’s party':'Other area')})).join('')}</div>`;if(b2)exDupBind(b2);}catch(e){}}}
+window.gstOk=gstOk;window.last10=last10;window.gstInfo=gstInfo;
+
+let EXAT=null;
+function exAreaLoad(now){clearTimeout(EXAT);EXAT=setTimeout(exAreaGet,now?10:600);}
+async function exAreaGet(){const st=((document.getElementById('exS4')||{}).value||'').trim().toUpperCase(),ct=((document.getElementById('exS3')||{}).value||'').trim().toUpperCase();const box=document.getElementById('exArea');if(!box)return;
+ if(!st){box.textContent='';return;}
+ const key='tp_area|'+st+'|'+ct;let A=null;
+ try{const {data,error}=await SB.rpc('area_for',{p_state:st,p_city:ct});if(!error&&data){A=data;try{localStorage.setItem(key,JSON.stringify(data));}catch(e){}}}catch(e){}
+ if(!A){try{A=JSON.parse(localStorage.getItem(key)||'null');}catch(e){}}
+ if(!A){const m={};PARTIES.filter(p=>String(p.state||'').toUpperCase()===st&&p.agent).forEach(p=>{const k=String(p.agent).toUpperCase();m[k]=m[k]||{agent:k,parties:0,city:0};m[k].parties++;if(ct&&String(p.city||'').toUpperCase()===ct)m[k].city++;});A={agents:Object.values(m).sort((a,b)=>b.city-a.city||b.parties-a.parties),sales:OPTS.role==='sales'?[OPTS.name]:[]};}
+ if(st!==((document.getElementById('exS4')||{}).value||'').trim().toUpperCase())return;
+ const ag=A.agents||[],sm=A.sales||[];
+ const al=document.getElementById('exAgL');if(al)al.innerHTML=ag.map(x=>`<option value="${esc(x.agent)}">${esc(x.agent)}${x.city?' · '+x.city+' in '+esc(title(ct)):''} · ${x.parties} parties</option>`).join('')+'<option value="DIRECT">DIRECT (no agent)</option>';
+ const sl=document.getElementById('exSmL');if(sl)sl.innerHTML=sm.map(n=>`<option value="${esc(n)}">${esc(title(st))}</option>`).join('')+(A.all_sales||[]).filter(n=>!sm.includes(n)).map(n=>`<option value="${esc(n)}"></option>`).join('');
+ const auto=(id,v)=>{const e=document.getElementById(id);if(e&&v&&(!e.value.trim()||e.dataset.auto)){e.value=v;e.dataset.auto='1';e.style.background='#eef8f1';e.style.borderColor='#8ec7a3';e.style.color='#16233a';e.oninput=()=>{delete e.dataset.auto;e.style.background='';e.style.borderColor='';};}};
+ auto('exS8',ag[0]&&ag[0].agent);auto('exS9',OPTS.role==='sales'&&sm.includes(OPTS.name)?OPTS.name:sm[0]);
+ box.innerHTML=(ag.length?`Agents in ${esc(title(st))}: `+ag.slice(0,4).map(x=>`<b>${esc(title(x.agent))}</b>${x.city?' ('+x.city+' in '+esc(title(ct))+')':' ('+x.parties+')'}`).join(', '):`No agent has parties in ${esc(title(st))} yet. Choose DIRECT or type the agent.`)+
+  (sm.length?`<br>Salesman for ${esc(title(st))}: <b>${sm.map(n=>esc(n)).join(', ')}</b>`:'<br>No salesman set for this state. Type the name.')+'<br>Green = filled for this state. Change if wrong.';
+ if(EXL.draft){EXL.draft.agent=(document.getElementById('exS8')||{}).value||'';EXL.draft.salesman=(document.getElementById('exS9')||{}).value||'';}}
 async function exSendOne(x){const {data,error}=await SB.rpc('place_exhibit_order',{p_event:x.event,p_party_key:x.party_key||null,p_shop:x.shop||null,p_remarks:x.remarks||'',p_lines:x.lines,p_client_id:x.cid});
  if(error){const net=/fetch|network|Failed to|timeout|Load failed/i.test(error.message||'');const e=new Error(/place_exhibit_order|schema cache/i.test(error.message)?'run 35_exhibition_booking.sql in Supabase first':error.message);e.net=net;throw e;}return data;}
 let EXBUSY=false;async function exFlush(){if(EXBUSY)return;const q=exQ();if(!q.length)return;EXBUSY=true;const left=[];let sent=0;
@@ -1128,10 +1255,13 @@ function bindExpo(k){{const mic=document.getElementById('mic');if(mic)mic.style.
  V.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async e=>{e.preventDefault();const a=b.dataset.ex;
   if(a==='event'){EXL.step='event';EXH.list=null;go('expo');}
   if(a==='evok'){const v=g('exEv').value.trim();if(v.length<3){g('exEv').focus();return;}EXL.event=v;try{localStorage.setItem('tp_event',v);}catch(e){}EXL.step=(EXL.party||EXL.shop)?'scan':'shop';exSave();go('expo');}
-  if(a==='newshop'){EXL.step='newshop';go('expo');}
+  if(a==='newshop'){EXL.step='newshop';EXL.draft=null;go('expo');}
+   if(a==='ocrcam'||a==='ocrgal'){const fi=g(a==='ocrcam'?'exOcrCam':'exOcrGal');if(fi){fi.value='';fi.click();}}
+   if(a==='gstportal')exGstPortal(b.dataset.g);
+   if(a==='dupbook'){const p=PARTIES.find(x=>x.party_key===b.dataset.k)||(EXH.dupres||[]).find(x=>x.party_key===b.dataset.k);if(p){EXL.party=p;EXL.shop=null;EXL.draft=null;EXL.step='scan';exSave();go('expo');}}
   if(a==='back'||a==='shop'){EXL.step='shop';go('expo');}
-  if(a==='shopok'){const s={shop:g('exS1').value.trim(),mobile:g('exS2').value.replace(/\D/g,'').slice(-10),city:g('exS3').value.trim(),state:g('exS4').value.trim(),owner:g('exS5').value.trim(),gstin:g('exS6').value.trim()};
-   if(!s.shop||s.mobile.length!==10||!s.city){g('exSm').textContent='Shop name, 10-digit mobile and city are needed.';return;}EXL.shop=s;EXL.party=null;EXL.step='scan';exSave();go('expo');}
+  if(a==='shopok'){const s={shop:g('exS1').value.trim(),mobile:g('exS2').value.replace(/\D/g,'').slice(-10),city:g('exS3').value.trim(),state:g('exS4').value.trim(),owner:g('exS5').value.trim(),gstin:g('exS6').value.toUpperCase().replace(/[^A-Z0-9]/g,''),address:(g('exS7')?g('exS7').value.trim():''),agent:(g('exS8')?g('exS8').value.trim().toUpperCase():(OPTS.agentName||'')),salesman:(g('exS9')?g('exS9').value.trim():'')};
+   if(!s.shop||s.mobile.length!==10||!s.city){g('exSm').textContent='Shop name, 10-digit mobile and city are needed.';return;}if(!s.state){g('exSm').textContent='Write the state.';return;}if(OPTS.role!=='agent'&&!s.agent){g('exSm').textContent='Choose the agent (or DIRECT if no agent).';return;}if(!s.salesman){g('exSm').textContent='Choose the salesman.';return;}if(s.gstin&&!gstOk(s.gstin)){g('exSm').textContent='The GST number is not valid. Please check it (15 characters), or leave it empty.';return;}EXL.draft=null;EXL.shop=s;EXL.party=null;EXL.step='scan';exSave();go('expo');}
   if(a==='scan')exScan();
   if(a==='type'){const v=g('exType').value.trim().toUpperCase();if(!v)return;exPickType(v);}
   if(a==='send')exSend(b);
@@ -1141,6 +1271,7 @@ function bindExpo(k){{const mic=document.getElementById('mic');if(mic)mic.style.
  V.querySelectorAll('[data-exev]').forEach(r=>r.onclick=()=>{EXL.event=r.dataset.exev;try{localStorage.setItem('tp_event',EXL.event);}catch(e){}EXL.step=(EXL.party||EXL.shop)?'scan':'shop';exSave();go('expo');});
  V.querySelectorAll('[data-exp]').forEach(r=>r.onclick=()=>{EXL.party=PARTIES.find(p=>p.party_key===r.dataset.exp)||Object.values(EXH.res).flat().find(p=>p.party_key===r.dataset.exp);EXL.shop=null;EXL.step='scan';exSave();go('expo');});
  V.querySelectorAll('[data-exl]').forEach(r=>r.onclick=()=>{const g2=EXL.lines[r.dataset.exl];if(g2)exDesignSheet({style:g2.style,fit:g2.fit,shade:g2.shade});});
+ {['exOcrCam','exOcrGal'].forEach(id=>{const fi=g(id);if(fi)fi.onchange=()=>{if(fi.files&&fi.files[0])exOcrRun(fi.files[0]);};});const gi=g('exS6');if(gi){gi.oninput=()=>exGstShow(true);exGstShow(false);}['exS3','exS4'].forEach(id=>{const e=g(id);if(e)e.addEventListener('input',()=>exAreaLoad(false));});if(g('exS4'))exAreaLoad(false);}
  {const pq=g('exPq');if(pq){pq.oninput=()=>{EXL.pq=pq.value;const pos=pq.selectionStart;go('expo');const n=g('exPq');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};}}
  {const r=g('exRem');if(r)r.oninput=()=>{EXL.remarks=r.value;exSave();};}
  {const t=g('exType');if(t)t.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();exPickType(t.value.trim().toUpperCase());}};}
@@ -1254,11 +1385,11 @@ function openExpoSummary(){const L=(OR.list||[]).filter(o=>o.event&&o.status!=='
   const tbl=(h,rows,n)=>`<div class="card"><h2>${h}</h2>${rows.slice(0,n).map(([k,x])=>`<div class="row"><div class="main"><div class="t">${esc(k)}</div></div><div class="r"><b>${num(x.pcs)} pcs</b><span class="s">${inr(x.val)}</span></div></div>`).join('')||'<div class="sub">None yet.</div>'}</div>`;
   sh.innerHTML=`<h2>Exhibition bookings</h2><div class="seg">${['All',...evs].map(e=>`<button data-sev="${esc(e)}" aria-pressed="${e===ev}">${esc(e)}</button>`).join('')}</div>
   <div class="tiles"><div class="tile"><span class="k">Orders</span><span class="v">${num(O.length)}</span><span class="n">${nNew} new shops</span></div><div class="tile"><span class="k">Pieces</span><span class="v">${num(pcs)}</span><span class="n">${inr(val)} at MRP</span></div></div>
-  ${tbl('By design &amp; colour',by(l=>l.style+' · '+title(l.fit||'')+' · '+(shNo(l.shade)?shNo(l.shade)+' ':'')+title(l.shade||'')),25)}${tbl('By fit',by(l=>title(l.fit||'-')),12)}${tbl('By size',by(l=>String(l.size)).sort((a,b)=>SZORD(a[0])-SZORD(b[0])),15)}${tbl('By city',by((l,o)=>title(o.city||'-')),15)}${tbl('By salesperson',by((l,o)=>title(o.created_by_name||'-')),15)}
+  ${tbl('By design &amp; colour',by(l=>l.style+' · '+title(l.fit||'')+' · '+(shNo(l.shade)?shNo(l.shade)+' ':'')+title(l.shade||'')),25)}${tbl('By fit',by(l=>title(l.fit||'-')),12)}${tbl('By size',by(l=>String(l.size)).sort((a,b)=>SZORD(a[0])-SZORD(b[0])),15)}${tbl('By city',by((l,o)=>title(o.city||'-')),15)}${tbl('By salesperson',by((l,o)=>title(o.salesman||o.created_by_name||'-')),15)}
   <button class="btn" id="sevCsv" style="width:100%">Download sheet (design × colour × size)</button><button class="btn ghost" id="closeS">Close</button>`;
   document.getElementById('closeS').onclick=closeSheet;sh.querySelectorAll('[data-sev]').forEach(b=>b.onclick=()=>{ev=b.dataset.sev;EXL.sumEv=ev;draw();});
-  document.getElementById('sevCsv').onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['exhibition','order_no','party','city','new_shop','booked_by','style','fit','colour_no','colour','size','qty','mrp']];
-   O.forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.event,o.order_no,o.party,o.city,String(o.party_key).startsWith('NEW-')?'yes':'',o.created_by_name,l.style,l.fit,shNo(l.shade),l.shade,l.size,l.qty,l.mrp])));
+  document.getElementById('sevCsv').onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['exhibition','order_no','party','city','new_shop','booked_by','salesman','agent','style','fit','colour_no','colour','size','qty','mrp']];
+   O.forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.event,o.order_no,o.party,o.city,String(o.party_key).startsWith('NEW-')?'yes':'',o.created_by_name,o.salesman||'',o.agent||'',l.style,l.fit,shNo(l.shade),l.shade,l.size,l.qty,l.mrp])));
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='topller_exhibition_'+(ev==='All'?'all':ev.replace(/[^A-Za-z0-9]+/g,'_'))+'.csv';document.body.appendChild(a);a.click();a.remove();};};
  draw();document.getElementById('sheetBg').classList.add('open');}
 
@@ -1496,7 +1627,7 @@ async function pickSlipPngs(o,pl){if(!LOGO.complete){try{await LOGO.decode();}ca
   const pY=M+210;txt('Party :',M+14,pY+30,F(700,21));txt(String(o.party||'').toUpperCase(),M+110,pY+30,F(700,25),'left',560);
   const addr=[P.addr,[title(o.city||P.city||''),title(o.state||P.state||''),P.pincode].filter(Boolean).join(', '),(P.mobile||'')?'TEL NO: '+P.mobile:'',P.gstin?'GSTIN: '+P.gstin:''].filter(Boolean);
   addr.forEach((l,k)=>txt(l,M+110,pY+64+k*26,F(400,18),'left',560));
-  const rx=W/2+130;[['Pick No. :',o.order_no||'',F(700,24)],['Date :',d,F(600,20)],['Transporter :',title(P.transport||''),F(400,19)],['Broker/Agent :',String(P.agent||'').toUpperCase(),F(400,19)],['Booked by :',title(o.created_by_name||''),F(400,19)]]
+  const rx=W/2+130;[['Pick No. :',o.order_no||'',F(700,24)],['Date :',d,F(600,20)],['Transporter :',title(P.transport||''),F(400,19)],['Broker/Agent :',String(P.agent||o.agent||'').toUpperCase(),F(400,19)],['Booked by :',title(o.created_by_name||'')+(o.salesman&&String(o.salesman).toUpperCase()!==String(o.created_by_name||'').toUpperCase()?' for '+title(o.salesman):''),F(400,19)]]
    .forEach(([k,v,f],n)=>{txt(k,rx,pY+30+n*32,F(700,18));txt(v,rx+150,pY+30+n*32,f,'left',W-M-rx-160);});
   x.beginPath();x.moveTo(W/2+115,pY);x.lineTo(W/2+115,top-50);x.stroke();
   // table header
@@ -2020,7 +2151,7 @@ VIEWS.team=function(){if(TM.data===null){loadTeam();return '<div class="sub">Loa
    <div class="r">${v.away?`<span class="pill p-bad">Away ${Math.round(v.dist_m)} m</span>`:v.first_visit?'<span class="pill p-acc">First visit</span>':'<span class="pill p-good">At shop</span>'}</div></div>`).join('')||'<div class="sub">No visits in this period.</div>'}</div>
  ${(()=>{const L=(TM.pros||[]).filter(x=>x.status==='new');const lastV={};TM.data.forEach(v=>{if(String(v.party_key).startsWith('NEW-')&&!lastV[v.party_key])lastV[v.party_key]=v;});
   return `<div class="card"><h2>New shops to create in Pratham <small>${L.length}</small></h2>${L.map(x=>`<div class="row"><div class="main"><div class="t">${esc(title(x.shop))}</div>
-   <div class="s">${esc(title(x.city))}${x.state?', '+esc(title(x.state)):''} · ${esc(x.mobile)}${x.owner_name?' · '+esc(x.owner_name):''}${x.gstin?' · GST '+esc(x.gstin):''}</div>
+   <div class="s">${esc(title(x.city))}${x.state?', '+esc(title(x.state)):''} · ${esc(x.mobile)}${x.owner_name?' · '+esc(x.owner_name):''}${x.gstin?' · GST '+esc(x.gstin):''}</div>${x.agent||x.salesman?`<div class="s">Agent: <b>${esc(title(x.agent||'-'))}</b> · Salesman: <b>${esc(title(x.salesman||'-'))}</b></div>`:''}${(()=>{const gg=String(x.gstin||'').toUpperCase();const m=String(x.mobile||'').replace(/\D/g,'').slice(-10);const d=(gg&&PARTIES.find(p=>String(p.gstin||'').toUpperCase()===gg))||(m.length===10&&PARTIES.find(p=>last10(p.mobile).includes(m)));return d?`<div class="s" style="color:var(--warn)"><b>⚠ ${gg&&String(d.gstin||'').toUpperCase()===gg?'Same GST':'Same mobile'} as existing party ${esc(title(d.party))}, ${esc(title(d.city||''))}</b>. Maybe no need to create it.</div>`:'';})()}${x.gstin&&!gstOk(x.gstin)?'<div class="s" style="color:var(--bad)">⚠ GST number is not valid</div>':''}
    <div class="s">Added by ${esc(title(x.created_by_name||''))} on ${dd(x.created_at)}${x.address?' · '+esc(x.address):''}</div></div>
    <div class="r" style="gap:6px"><button class="btn ghost" data-pst="created" data-pid="${x.id}" style="padding:6px 10px">Created in Pratham</button><button class="btn ghost" data-pst="not_interested" data-pid="${x.id}" style="padding:6px 10px">Not interested</button></div></div>`).join('')||'<div class="sub">No new shops waiting.</div>'}</div>`;})()}
  <div class="card"><h2>Team visits <small>${TM.data.length} visits</small></h2>${rows.map(({u,v})=>{const pts=new Set(v.map(x=>x.party_key)).size,ord=v.filter(x=>x.order_no||x.outcome==='order').length,pay=v.filter(x=>x.outcome==='payment').length,aw=v.filter(x=>x.away).length;
@@ -2050,10 +2181,10 @@ VIEWS.orders=function(){if(OR.list===null){loadOrders();return '<div class="sub"
  <div style="display:flex;gap:8px"><button class="btn ghost" data-or="refresh" style="flex:1">Refresh</button>${['owner','office','accounts'].includes(OPTS.role)?`<button class="btn ghost" data-or="csv" style="flex:1">Download sheet</button>`:''}</div>
  ${canManage&&nPick?`<button class="btn" data-or="picks" style="width:100%">Pick slips · ${nPick} open order${nPick>1?'s':''} · ${num(Object.values(plan).reduce((a,p)=>a+p.pickPcs,0))} pcs in stock</button>`:''}
  ${canManage&&OR.list.some(o=>o.event)?`<button class="btn" data-or="expo" style="width:100%;background:#6b4fa0;color:#fff">Exhibition bookings summary</button>`:''}
- <div class="card">${L.map(o=>`<div class="row click" data-oid="${o.id}" tabindex="0"><div class="main"><div class="t">${esc(o.order_no||'')} · ${esc(title(o.party))}${o.event?` <span class="pill p-acc" style="font-size:11px">${esc(o.event)}</span>`:''}${String(o.party_key||'').startsWith('NEW-')?' <span class="pill p-warn" style="font-size:11px">New shop</span>':''}</div><div class="s">${esc(title(o.city||''))} · by ${esc(o.created_by_name||'')} · ${new Date(o.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div><div class="r"><b>${num(o.total_pcs)} pcs</b><span class="pill ${ST[o.status][1]}">${ST[o.status][0]}</span>${plan[o.id]?`<span class="s" style="font-size:12px;color:${plan[o.id].shortPcs?'var(--warn)':'var(--good)'}">${plan[o.id].shortPcs?'in stock '+num(plan[o.id].pickPcs):'all in stock'}</span>`:''}</div></div>`).join('')||'<div class="sub">No orders here.</div>'}</div>`;};
+ <div class="card">${L.map(o=>`<div class="row click" data-oid="${o.id}" tabindex="0"><div class="main"><div class="t">${esc(o.order_no||'')} · ${esc(title(o.party))}${o.event?` <span class="pill p-acc" style="font-size:11px">${esc(o.event)}</span>`:''}${String(o.party_key||'').startsWith('NEW-')?' <span class="pill p-warn" style="font-size:11px">New shop</span>':''}</div><div class="s">${esc(title(o.city||''))} · by ${esc(o.created_by_name||'')}${o.salesman&&String(o.salesman).toUpperCase()!==String(o.created_by_name||'').toUpperCase()?' for <b>'+esc(title(o.salesman))+'</b>':''} · ${new Date(o.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div><div class="r"><b>${num(o.total_pcs)} pcs</b><span class="pill ${ST[o.status][1]}">${ST[o.status][0]}</span>${plan[o.id]?`<span class="s" style="font-size:12px;color:${plan[o.id].shortPcs?'var(--warn)':'var(--good)'}">${plan[o.id].shortPcs?'in stock '+num(plan[o.id].pickPcs):'all in stock'}</span>`:''}</div></div>`).join('')||'<div class="sub">No orders here.</div>'}</div>`;};
 function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=document.getElementById('sheet');
  const grp={};(o.order_lines||[]).forEach(l=>{const k=l.style+' '+(l.fit||'')+' · '+(l.shade||'');(grp[k]=grp[k]||[]).push(l);});
- sh.innerHTML=`<h2>${esc(o.order_no)} <small>${ST[o.status][0]}</small></h2><div class="sub">${esc(title(o.party))}, ${esc(title(o.city||''))} · booked by ${esc(o.created_by_name||'')}</div>
+ sh.innerHTML=`<h2>${esc(o.order_no)} <small>${ST[o.status][0]}</small></h2><div class="sub">${esc(title(o.party))}, ${esc(title(o.city||''))} · booked by ${esc(o.created_by_name||'')}${o.salesman?' · salesman <b>'+esc(title(o.salesman))+'</b>':''}${o.agent?' · agent <b>'+esc(title(o.agent))+'</b>':''}</div>
  <div class="card">${Object.entries(grp).map(([g,ls])=>`<div class="row"><div class="main"><div class="t">${esc(title(g))}</div><div class="s">${ls.sort((a,b)=>SZORD(a.size)-SZORD(b.size)).map(l=>esc(l.size)+'×'+l.qty).join('  ')}</div></div><div class="r"><b>${ls.reduce((a,l)=>a+l.qty,0)} pcs</b></div></div>`).join('')}</div>
  <div class="sub">Total ${num(o.total_pcs)} pcs · ${inr(o.total_mrp)} at MRP${o.remarks?' · Remarks: '+esc(o.remarks):''}</div>
  ${o.pratham_order_no?`<div class="card"><h2>From Pratham</h2>
@@ -2078,8 +2209,8 @@ function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=
  sh.querySelectorAll('[data-ost]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await SB.from('orders').update({status:b.dataset.ost,updated_at:new Date().toISOString()}).eq('id',o.id);
   if(error){document.getElementById('oerr').textContent=error.message;b.disabled=false;return;}o.status=b.dataset.ost;closeSheet();go('orders');});}
 function downloadOrdersCsv(){const L=OR.list.filter(o=>OR.filter==='all'||o.status===OR.filter);const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
- const rows=[['order_no','date','booked_by','party','city','state','status','style','fit','shade','size','qty','mrp','remarks']];
- L.forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.order_no,new Date(o.created_at).toLocaleString('en-IN'),o.created_by_name,o.party,o.city,o.state,o.status,l.style,l.fit,l.shade,l.size,l.qty,l.mrp,o.remarks])));
+ const rows=[['order_no','date','booked_by','salesman','agent','party','city','state','status','style','fit','shade','size','qty','mrp','remarks']];
+ L.forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.order_no,new Date(o.created_at).toLocaleString('en-IN'),o.created_by_name,o.salesman||'',o.agent||'',o.party,o.city,o.state,o.status,l.style,l.fit,l.shade,l.size,l.qty,l.mrp,o.remarks])));
  const blob=new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='topller_orders_'+OR.filter+'.csv';document.body.appendChild(a);a.click();a.remove();}
 function bindOrders(){
  V.querySelectorAll('[data-bparty]').forEach(r=>r.onclick=()=>{BK.party=PARTIES.find(p=>p.party_key===r.dataset.bparty);BK.lines={};Object.keys(SETS).forEach(k=>delete SETS[k]);Object.keys(SINGLE).forEach(k=>delete SINGLE[k]);loadResv();go('book');});
@@ -2782,7 +2913,7 @@ const flab=l=>(l.shade_code||'')+' '+title(l.shade||'')+(l.sup_shade_no?' · sup
 function sentFor(o,code,shade){return FB.sends.filter(s=>s.order_id===o.id&&s.status!=='cancelled'&&(s.shade_code===code||(!s.shade_code&&s.shade===shade))).reduce((a,s)=>a+(+(s.status==='dispatched'?s.sent_m:s.metres)||0),0);}
 function fabOrderRow(o){const m=(o.fabric_order_lines||[]).reduce((a,l)=>a+ +l.metres,0);
  return `<div class="row click" data-fo="${o.id}" tabindex="0"><div class="main"><div class="t">${esc(o.fo_no||'')} · ${o.our_design?'<b>'+esc(o.our_design)+'</b> · ':''}${esc(o.quality)} · ${esc(title(o.supplier))}</div>
- <div class="s">${(o.fabric_order_lines||[]).map(l=>esc((l.shade_code||'')+' '+title(l.shade||''))).join(', ')} · by ${esc(o.created_by_name||'')} · ${new Date(o.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</div></div>
+ <div class="s">${(o.fabric_order_lines||[]).map(l=>esc((l.shade_code||'')+' '+title(l.shade||''))).join(', ')} · by ${esc(o.created_by_name||'')}${o.salesman&&String(o.salesman).toUpperCase()!==String(o.created_by_name||'').toUpperCase()?' for <b>'+esc(title(o.salesman))+'</b>':''} · ${new Date(o.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</div></div>
  <div class="r"><b>${nf(m)} ${ou(o)}</b>${o.sup_accepted_at?'<span class="pill p-good">Supplier accepted</span>':''}<span class="pill ${FBST[o.status][1]}">${FBST[o.status][0]}</span>${o.status==='approved'&&!o.our_design?'<span class="pill p-warn">Give design no.</span>':''}${o.status==='approved'?`<span class="s" style="font-size:12px">${esc(FSTAT[o.fab_status]||'')}${o.fab_status==='production'&&o.ready_date?' · '+dmy(o.ready_date):''}</span>`:''}</div></div>`;}
 function fabSendRow(s,withOrder){const o=FB.list.find(x=>x.id===s.order_id)||{};
  return `<div class="row" style="flex-wrap:wrap"><div class="main"><div class="t">${withOrder?esc((o.fo_no||'')+' · '+(o.our_design?'Design '+o.our_design:o.quality)+' · '):''}${esc((s.shade_code||'')+' '+title(s.shade||''))} · ${nq(s.metres)} ${ou(o)} → ${esc(title(s.to_party))}</div>
