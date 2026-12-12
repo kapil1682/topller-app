@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=93;
+const APP_V=94;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -431,7 +431,7 @@ function barsSVG(data,{h=150,fmt=inr,hi=-1,color='var(--accent)'}={}){
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img">${g}</svg>`;}
 function go(k){try{history.replaceState(null,'','#'+k);}catch(e){}nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));
  /* same fabric-order step re-drawn (after a tap or a typed value): stay where the user was instead of jumping to the top */
- const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
+ const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
  V.innerHTML=VIEWS[k]();V.dataset.sig=fsig();
  if(keep){V.scrollTop=vs;window.scrollTo(0,ws);}else V.scrollTop=0;bind(k);
  if(keep&&aid){const el=document.getElementById(aid);if(el&&el.focus&&/INPUT|TEXTAREA/.test(el.tagName)){try{el.focus({preventScroll:true});}catch(e){}}}}
@@ -446,7 +446,7 @@ myhome(){const cols=['var(--good)','#5f9e78','var(--warn)','#d0703a','var(--bad)
  return `<div><h1>Namaste, ${esc(OPTS.name.split(' ')[0])} ji</h1><div class="sub">${[OPTS.states&&OPTS.states.length?'States: '+esc(OPTS.states.map(title).join(', ')):'',OPTS.agents&&OPTS.agents.length?'Agents: '+esc(OPTS.agents.map(title).join(', ')):''].filter(Boolean).join(' · ')||'Your parties and money due.'}</div></div>
  <div class="tiles"><button class="tile" data-tile="all"><span class="k">My parties with dues</span><span class="v">${parties.filter(p=>p.bal>1).length}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="all"><span class="k">Outstanding</span><span class="v">${inr(outTotal)}</span><span class="go">See all dues ›</span></button>
  <button class="tile alert" data-tile="90"><span class="k">Over 90 days</span><span class="v">${inr(od90)}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="365"><span class="k">Over 1 year</span><span class="v">${inr(od365)}</span><span class="go">See parties ›</span></button></div>
- <div id="myTarget"></div><button class="btn ghost" data-go="promises">Payment promises ›</button>
+ <div id="myTarget"></div><button class="btn ghost" data-go="promises">Payment promises ›</button><button class="btn ghost" data-go="extrack">🎯 Exhibition target tracker ›</button>
  <div class="card"><h2>By bill age</h2><div class="bar" style="height:14px">${aging.map((a,i)=>`<i style="width:${a[1]/posTot*100}%;background:${cols[i]}"></i>`).join('')}</div><div class="legend">${aging.map((a,i)=>`<span style="--c:${cols[i]}">${a[0]} d · ${inr(a[1])}</span>`).join('')}</div></div>
  <div class="card"><h2>Collect first <small>over 90 days</small></h2>${top10.map(p=>`<div class="row click" data-party="${esc(p.name)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.name))}</div><div class="s">${esc(title(p.city))} · due ${inr(p.bal)}</div></div><div class="r"><b style="color:var(--bad)">${inr(p.od90)}</b><span class="pill ${p.maxAge>365?'p-bad':'p-warn'}">${p.maxAge} days</span></div></div>`).join('')||'<div class="sub">Nothing over 90 days. Well done.</div>'}
  <button class="btn ghost" data-go="collect">All my parties</button></div>`;},
@@ -927,7 +927,7 @@ VIEWS.expo=function(){if(EXL.step==='scan'&&!EXL.party&&!EXL.shop)EXL.step='shop
   const seen=new Set(own.map(p=>p.party_key));const far=(EXH.res[EXL.event+'|'+qq]||[]).filter(p=>!seen.has(p.party_key));if(qq.length>=2&&exIsOn()&&!EXH.res[EXL.event+'|'+qq])exFindParties(qq);
   const L=own.concat(far.slice(0,30));
   return head+`<div class="sub">Step 1 · whose order?</div>
-  <button class="btn" data-ex="newshop" style="width:100%">New shop (not with us yet)</button>
+  <button class="btn" data-ex="newshop" style="width:100%">New shop (not with us yet)</button>   <button class="btn ghost" data-go="extrack" style="width:100%">🎯 Target tracker: who has not booked yet</button>
   <input type="search" id="exPq" placeholder="Or search existing party / city" value="${esc(EXL.pq)}">
   ${L.length?`<div class="card">${L.map(p=>`<div class="row click" data-exp="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.state?' · '+esc(title(p.state)):''}${p.far?' · '+(p.agent?esc(title(p.agent))+'&#39;s party':'other area'):''}</div></div><div class="r"><span class="pill ${p.far?'p-muted':'p-acc'}">Select</span></div></div>`).join('')}</div>`:qq?(exIsOn()&&qq.length>=2&&!EXH.res[EXL.event+'|'+qq]?'<div class="sub">Searching all parties…</div>':'<div class="sub">No party found. Use "New shop".</div>'):''}
   ${exIsOn()?'<div class="sub" style="font-size:12px">Exhibition is on: parties of every state and agent can be found. The order counts for the party&#39;s own salesperson / agent.</div>':''}`;}
@@ -957,6 +957,7 @@ function exReview(){const sh=document.getElementById('sheet');const t=exTot();if
  const D=Object.values(by).sort((a,b)=>Math.max(...b.map(g=>g.at))-Math.max(...a.map(g=>g.at)));
  const sum={};Object.values(EXL.lines).forEach(g=>Object.entries(g.q).forEach(([z,v])=>{if(v>0)sum[z]=(sum[z]||0)+v;}));
  sh.innerHTML=`<h2 style="margin:0">Order · ${esc(who)}</h2><div class="sub">${esc(EXL.event)} · ${num(t.pcs)} pcs · ${D.length} designs · ${inr(t.val)} at MRP</div>
+ ${EXL.party?exTargetHtml(t.pcs):''}
  ${D.map(L=>{const g0=L[0];const pcs=L.reduce((a,g)=>a+exPcs(g.q),0);return `<div class="card" style="margin:0"><div class="row"><div class="main"><div class="t" style="font-weight:700">${esc(g0.style)} · ${esc(title(g0.fit))}</div><button data-exdel="${esc(g0.style)}|${esc(g0.fit)}" style="margin-top:6px;background:#fdecec;color:#a32d2d;border:1px solid #f09595;border-radius:8px;padding:6px 12px;font:600 13px var(--body);cursor:pointer">🗑 Remove this design</button></div><div class="r"><b>${pcs} pcs</b><span class="s">${inr(pcs*(g0.mrp||0))}</span></div></div>
   ${L.sort((a,b)=>String(shNo(a.shade)||a.shade).localeCompare(String(shNo(b.shade)||b.shade),'en',{numeric:true})).map(g=>`<div class="row click" data-exrv="${esc(g.k)}" tabindex="0"><div class="main"><div class="t">${shNo(g.shade)?esc(shNo(g.shade))+' ':''}${esc(title(g.shade))}</div><div class="s">${Object.entries(g.q).filter(([,v])=>v>0).sort((a,b)=>SZORD(a[0])-SZORD(b[0])).map(([z,v])=>esc(z)+'×'+v).join('  ')}</div></div><div class="r"><b>${exPcs(g.q)}</b><span class="s">change</span></div></div>`).join('')}</div>`;}).join('')}
  <div class="s">Sizes: ${Object.entries(sum).sort((a,b)=>SZORD(a[0])-SZORD(b[0])).map(([z,v])=>esc(z)+'×'+v).join('  ')}</div>
@@ -1085,7 +1086,8 @@ function exTargetHtml(cur){if(!EXL.party)return '';const k=EXL.party.party_key+'
  const pct=Math.round(done/d.target*100),col=pct>=100?'var(--good)':pct>=60?'var(--accent)':'var(--warn)';
  return `<div style="margin-top:8px"><div style="display:flex;justify-content:space-between;font-size:13px"><span><b>Target ${num(d.target)} pcs</b>${d.own==null?' <span class="s">(last summer)</span>':''}</span><b style="color:${col}">${num(done)} · ${pct}%</b></div>
   <div style="height:8px;background:var(--line);border-radius:4px;margin:4px 0"><div style="height:8px;width:${Math.min(100,pct)}%;background:${col};border-radius:4px"></div></div>
-  <div class="s" style="font-size:12px">Booked at this exhibition ${num(d.booked)}${cur?' + this order '+num(cur):''} · ${done>=d.target?'target reached':num(d.target-done)+' pcs to go'}</div></div>`;}
+  <div class="s" style="font-size:12px">Booked at this exhibition ${num(d.booked)}${cur?' + this order '+num(cur):''}</div>
+  <div style="font-size:15px;font-weight:700;margin-top:3px;color:${done>=d.target?'var(--good)':'var(--bad)'}">${done>=d.target?'✓ Target reached'+(done>d.target?' (+'+num(done-d.target)+' pcs extra)':''):'👉 Book '+num(d.target-done)+' more pcs to reach target'}</div></div>`;}
 let EXPTL=false;async function exLoadTarget(force){if(!EXL.party||EXPTL)return;const k=EXL.party.party_key+'|'+EXL.event;if(EXPT[k]&&!force)return;EXPTL=true;
  try{const {data,error}=await SB.rpc('expo_party',{p_party_key:EXL.party.party_key,p_event:EXL.event});EXPT[k]=error||!data?{none:true}:data;}catch(e){EXPT[k]={none:true};}
  EXPTL=false;if(location.hash==='#expo'&&!document.getElementById('sheetBg').classList.contains('open'))go('expo');}
@@ -1236,6 +1238,56 @@ async function exAreaGet(){const st=((document.getElementById('exS4')||{}).value
  box.innerHTML=(ag.length?`Agents in ${esc(title(st))}: `+ag.slice(0,4).map(x=>`<b>${esc(title(x.agent))}</b>${x.city?' ('+x.city+' in '+esc(title(ct))+')':' ('+x.parties+')'}`).join(', '):`No agent has parties in ${esc(title(st))} yet. Choose DIRECT or type the agent.`)+
   (sm.length?`<br>Salesman for ${esc(title(st))}: <b>${sm.map(n=>esc(n)).join(', ')}</b>`:'<br>No salesman set for this state. Type the name.')+'<br>Green = filled for this state. Change if wrong.';
  if(EXL.draft){EXL.draft.agent=(document.getElementById('exS8')||{}).value||'';EXL.draft.salesman=(document.getElementById('exS9')||{}).value||'';}}
+
+/* ---------- EXHIBITION TARGET TRACKER: booked vs target per party, follow up who has not booked ---------- */
+const XT={ev:null,rows:{},err:'',f:'todo',q:'',ag:'',sm:''};
+async function xtLoad(ev){XT.rows[ev]='loading';try{const {data,error}=await SB.rpc('expo_tracker',{p_event:ev});if(error)throw error;XT.rows[ev]=data||[];}
+ catch(e){XT.rows[ev]=null;XT.err=/expo_tracker|schema cache|Could not find the function/i.test(e.message||'')?'The tracker is not set up yet.':(e.message||String(e));}
+ if(location.hash==='#extrack')go('extrack');}
+function xtCalc(R){return R.map(r=>{const t=+r.target||0,b=+r.booked||0;return Object.assign({},r,{t,b,pct:t?Math.round(b*100/t):(b?100:0),bal:Math.max(0,t-b)});});}
+function xtWa(r,ev){const m=String(r.mobile||'').replace(/\D/g,'').slice(-10);if(m.length!==10)return '';const evn=ev==='*'?'Summer':ev;
+ const msg=`Namaste ${title(r.party)} ji 🙏\nTopller ${evn} booking chal rahi hai. Naye designs aa gaye hain.\n${r.b?`Aapki booking ab tak: ${num(r.b)} pcs.\n`:''}${r.last_summer?`Pichhli summer aapne ${num(r.last_summer)} pcs liye the.\n`:''}${r.bal?`Kripya baaki ${num(r.bal)} pcs ki booking bhi kar dijiye.\n`:'Dhanyavaad aapki booking ke liye!\n'}— ${OPTS.name}, Topller`;
+ return `https://wa.me/91${m}?text=${encodeURIComponent(msg)}`;}
+VIEWS.extrack=function(){if(OPTS.role==='dealer')return '';if(EXH.list===null)exLoadExh();
+ const evs=(EXH.list||[]).map(x=>x.name).filter(Boolean);if(XT.ev===null)XT.ev=EXL.event||evs[evs.length-1]||'*';const ev=XT.ev;const R=XT.rows[ev];if(R===undefined)xtLoad(ev);
+ const opts=[...new Set(evs.concat(ev==='*'?[]:[ev]))].map(n=>`<option value="${esc(n)}"${n===ev?' selected':''}>${esc(n)}</option>`).join('')+`<option value="*"${ev==='*'?' selected':''}>All exhibitions (last 6 months)</option>`;
+ const head=`<div><h1>🎯 Target tracker</h1><div class="sub">Pieces booked at the exhibition vs target, party-wise. Target = set by office, else last summer's pieces.</div></div><select id="xtEv">${opts}</select>`;
+ if(R===undefined||R==='loading')return head+'<div class="sub">Loading…</div>';
+ if(R===null)return head+`<div class="sub" style="color:var(--bad)">${esc(XT.err)}</div>`;
+ const own=['owner','office','accounts'].includes(OPTS.role);let A=xtCalc(R);
+ if(XT.ag)A=A.filter(r=>String(r.agent||'').toUpperCase()===XT.ag);if(XT.sm)A=A.filter(r=>String(r.salesman||'').split(', ').includes(XT.sm));
+ const tg=A.filter(r=>r.t>0),T=tg.reduce((a,r)=>a+r.t,0),B=A.reduce((a,r)=>a+r.b,0),Bt=tg.reduce((a,r)=>a+Math.min(r.b,r.t),0);
+ const F={todo:['Not booked yet',r=>r.t>0&&r.b===0],low:['Below target',r=>r.b>0&&r.b<r.t],done:['Target done',r=>r.t>0&&r.b>=r.t],all:['All',r=>true]};
+ const cnt=k=>A.filter(F[k][1]).length;const q=XT.q.trim().toUpperCase();
+ let L=A.filter(F[XT.f][1]).filter(r=>!q||(r.party+' '+(r.city||'')+' '+(r.agent||'')+' '+(r.salesman||'')).toUpperCase().includes(q));
+ L.sort(XT.f==='done'?(a,b)=>b.pct-a.pct:XT.f==='all'?(a,b)=>b.t-a.t||b.b-a.b:(a,b)=>b.bal-a.bal);
+ const pctAll=T?Math.round(Bt*100/T):0;const col=p=>p>=100?'var(--good)':p>=50?'#5f9e78':p>0?'var(--warn)':'var(--bad)';
+ const ags=[...new Set(R.map(r=>String(r.agent||'').toUpperCase()).filter(Boolean))].sort(),sms=[...new Set(R.flatMap(r=>String(r.salesman||'').split(', ')).filter(Boolean))].sort();
+ const grp=(key)=>{const m={};xtCalc(R).forEach(r=>{(key==='salesman'?String(r.salesman||'-').split(', '):[String(r.agent||'-').toUpperCase()]).forEach(k=>{const g=m[k]=m[k]||{k,t:0,b:0,n:0,nb:0};if(r.t>0){g.t+=r.t;g.n++;if(r.b>0)g.nb++;}g.b+=r.b;});});return Object.values(m).filter(g=>g.t||g.b).sort((a,b)=>b.t-a.t);};
+ const gt=(lab,key)=>`<details class="card"><summary class="t" style="cursor:pointer">${lab}</summary>${grp(key).map(g=>`<div class="row"><div class="main"><div class="t">${esc(title(g.k))}</div><div class="s">${g.nb} of ${g.n} parties booked</div></div><div class="r"><b>${num(g.b)} / ${num(g.t)}</b><span class="s">${g.t?Math.round(g.b*100/g.t):0}%</span></div></div>`).join('')}</details>`;
+ return head+`<div class="card"><div class="row"><div class="main"><div class="t">${num(B)} pcs booked</div><div class="s">Target ${num(T)} pcs · ${tg.filter(r=>r.b>0).length} of ${tg.length} parties booked · ${cnt('done')} reached target</div></div><div class="r"><b style="font-size:22px;color:${col(pctAll)}">${pctAll}%</b></div></div>
+  <div class="bar" style="height:10px"><i style="width:${Math.min(100,pctAll)}%;background:${col(pctAll)}"></i></div></div>
+ ${own?`<div style="display:flex;gap:8px"><select id="xtAg" style="flex:1"><option value="">All agents</option>${ags.map(a=>`<option value="${esc(a)}"${a===XT.ag?' selected':''}>${esc(title(a))}</option>`).join('')}</select><select id="xtSm" style="flex:1"><option value="">All salesmen</option>${sms.map(a=>`<option value="${esc(a)}"${a===XT.sm?' selected':''}>${esc(a)}</option>`).join('')}</select></div>
+  ${gt('By agent','agent')}${gt('By salesman','salesman')}`:''}
+ <div style="display:flex;gap:6px;flex-wrap:wrap">${Object.keys(F).map(k=>`<button class="btn ${XT.f===k?'':'ghost'}" data-xtf="${k}" style="padding:7px 10px;min-height:38px">${F[k][0]} (${cnt(k)})</button>`).join('')}</div>
+ <input type="search" id="xtq" placeholder="Search party, city, agent" value="${esc(XT.q)}">
+ <div class="card">${L.slice(0,150).map(r=>{const wa=xtWa(r,ev),m=String(r.mobile||'').replace(/\D/g,'').slice(-10);return `<div style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row" style="border:0;padding:0"><div class="main"><div class="t">${esc(title(r.party))}</div>
+   <div class="s">${esc(title(r.city||''))}${r.agent?' · '+esc(title(r.agent)):''}${own&&r.salesman?' · '+esc(r.salesman):''}${r.last_booked?' · booked '+new Date(r.last_booked).toLocaleDateString('en-IN',{day:'2-digit',month:'short'}):''}${r.own_target?'':(r.t?' · last summer':'')}</div></div>
+   <div class="r"><b>${num(r.b)} / ${r.t?num(r.t):'–'}</b><span class="s">${r.t?r.pct+'%':''}${r.bal?' · '+num(r.bal)+' to go':''}</span></div></div>
+   <div class="bar" style="height:6px;margin:5px 0"><i style="width:${Math.min(100,r.pct)}%;background:${col(r.pct)}"></i></div>
+   <div style="display:flex;gap:6px">${m.length===10?`<a class="btn ghost" href="tel:+91${m}" style="flex:1;padding:6px;min-height:36px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">📞 Call</a>`:''}${wa?`<a class="btn" href="${wa}" target="_blank" rel="noopener" style="flex:1.4;padding:6px;min-height:36px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;background:#1f8a4c;color:#fff">WhatsApp reminder</a>`:''}<button class="btn ghost" data-xtbook="${esc(r.party_key)}" style="flex:1;padding:6px;min-height:36px">Book</button></div></div>`;}).join('')||'<div class="sub">No party here.</div>'}
+ ${L.length>150?`<div class="sub">Showing 150 of ${L.length}. Search to find others.</div>`:''}</div>
+ ${own?'<button class="btn ghost" id="xtCsv" style="width:100%">Download sheet</button>':''}`;};
+function bindXT(){const g=x=>document.getElementById(x);
+ {const e=g('xtEv');if(e)e.onchange=()=>{XT.ev=e.value;go('extrack');};}
+ {const e=g('xtAg');if(e)e.onchange=()=>{XT.ag=e.value;go('extrack');};}{const e=g('xtSm');if(e)e.onchange=()=>{XT.sm=e.value;go('extrack');};}
+ V.querySelectorAll('[data-xtf]').forEach(b=>b.onclick=()=>{XT.f=b.dataset.xtf;go('extrack');});
+ {const q=g('xtq');if(q)q.oninput=()=>{XT.q=q.value;const p=q.selectionStart;go('extrack');const n=g('xtq');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}};}
+ V.querySelectorAll('[data-xtbook]').forEach(b=>b.onclick=()=>{const r=(XT.rows[XT.ev]||[]).find(x=>x.party_key===b.dataset.xtbook);if(!r)return;if(XT.ev&&XT.ev!=='*'){EXL.event=XT.ev;try{localStorage.setItem('tp_event',XT.ev);}catch(e){}}
+  EXL.party=PARTIES.find(p=>p.party_key===r.party_key)||{party_key:r.party_key,party:r.party,city:r.city,state:r.state,agent:r.agent,mobile:r.mobile};EXL.shop=null;EXL.draft=null;EXL.step=EXL.event?'scan':'event';exSave();go('expo');});
+ {const c=g('xtCsv');if(c)c.onclick=()=>{const qf=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['exhibition','party','city','state','agent','salesman','mobile','target_pcs','target_from','last_summer_pcs','booked_pcs','booked_mrp','percent','balance_pcs','orders']];
+  xtCalc(XT.rows[XT.ev]||[]).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([XT.ev==='*'?'All':XT.ev,r.party,r.city,r.state,r.agent,r.salesman,r.mobile,r.t,r.own_target?'office':'last summer',r.last_summer,r.b,r.booked_mrp,r.t?r.pct:'',r.bal,r.orders]));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(qf).join(',')).join('\r\n')],{type:'text/csv'}));a.download='Topller-target-tracker.csv';a.click();};}}
 async function exSendOne(x){const {data,error}=await SB.rpc('place_exhibit_order',{p_event:x.event,p_party_key:x.party_key||null,p_shop:x.shop||null,p_remarks:x.remarks||'',p_lines:x.lines,p_client_id:x.cid});
  if(error){const net=/fetch|network|Failed to|timeout|Load failed/i.test(error.message||'');const e=new Error(/place_exhibit_order|schema cache/i.test(error.message)?'run 35_exhibition_booking.sql in Supabase first':error.message);e.net=net;throw e;}return data;}
 let EXBUSY=false;async function exFlush(){if(EXBUSY)return;const q=exQ();if(!q.length)return;EXBUSY=true;const left=[];let sent=0;
@@ -1326,7 +1378,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
+function bindExpoTags(k){if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
  V.querySelectorAll('[data-extc]').forEach(c=>c.onchange=()=>{if(c.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];go('expotags');});
  {const a=g('extAll');if(a)a.onchange=()=>{V.querySelectorAll('[data-extc]').forEach(c=>{if(a.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];});const y=window.scrollY;go('expotags');window.scrollTo(0,y);};}
@@ -2486,6 +2538,7 @@ const TOOL_LIST=[
  ['expotags','QR tags for folders','Exhibition tags, one per design',['owner','office']],
  ['fitsets','Exhibition sets','Suggested sets per fit (no job card)',['owner']],
  ['ptargets','Exhibition targets','Target pcs per party',['owner','office']],
+  ['extrack','Target tracker','Exhibition: booked vs target, follow up parties',['owner','office','accounts','sales','agent']],
  ['plan','Make these sizes','Complete sets, re-cut alerts',['owner','office','production']],
  ['age','Stock age','Old stock and clearance',['owner','office']],
  ['newd','New designs','Re-cut, watch or stop',['owner','office']],
