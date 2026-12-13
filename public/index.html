@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=98;
+const APP_V=99;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -3562,6 +3562,8 @@ if(/^x=/.test(start)&&tabs.some(t=>t[0]==='book')){const it=exParse(start);if(it
 else if((start==='expo'&&tabs.some(t=>t[0]==='book'))||(start==='expotags'&&['owner','office'].includes(OPTS.role))||(start==='fitsets'&&OPTS.role==='owner')||(start==='ptargets'&&['owner','office'].includes(OPTS.role))||(start==='exhibits'&&['owner','office'].includes(OPTS.role)))go(start);
 else if((IS_DEALER&&['rpay','rbills','rtips','rnew'].includes(start))||(['owner','office','accounts'].includes(OPTS.role)&&['complaints','retailers'].includes(start)))go(start);
 else go(tabs.some(t=>t[0]===start)||(start==='fabric'&&FB_TEAM)?start:tabs[0][0]);
+ /* exhibition days: owner/office open straight on Tools */
+ if(['owner','office'].includes(OPTS.role)&&(!start||start==='home')){(async()=>{if(EXH.list===null)await exLoadExh();if((EXH.list||[]).some(x=>x.on)&&(!location.hash||location.hash==='#home'))go('tools');})();}
 
 }
 
