@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=97;
+const APP_V=98;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -1291,13 +1291,14 @@ function bindXT(){const g=x=>document.getElementById(x);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(qf).join(',')).join('\r\n')],{type:'text/csv'}));a.download='Topller-target-tracker.csv';a.click();};}}
 
 /* ---------- SHOP VIEW: show a party (e.g. at the exhibition) what their Topller app shows them ---------- */
-const SV={pk:null,prof:{},disp:{},expo:{}};
-function shopView(pk){SV.pk=pk;go('shopview');}
+const SV={pk:null,prof:{},disp:{},expo:{},ord:{},tab:'home'};
+function shopView(pk){SV.pk=pk;SV.tab='home';go('shopview');}
 async function svLoad(pk){SV.prof[pk]='loading';
  try{const {data}=await SB.from('party_profile').select('profile').eq('party_key',pk).maybeSingle();SV.prof[pk]=(data&&data.profile)||null;}catch(e){SV.prof[pk]=null;}
  try{const {data}=await SB.from('dispatch_lines').select('pack_key,pack_dt,lr_no,transport,bill_no,bill_dt,qty').eq('party_key',pk).order('id',{ascending:false}).limit(500);
   const P={};(data||[]).forEach(r=>{const g=P[r.pack_key]=P[r.pack_key]||{dt:r.bill_dt||r.pack_dt,bill:r.bill_no,lr:r.lr_no,tr:r.transport,pcs:0};g.pcs+=+r.qty||0;});
-  SV.disp[pk]=Object.values(P).sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||''))).slice(0,3);}catch(e){SV.disp[pk]=[];}
+  SV.disp[pk]=Object.values(P).sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||''))).slice(0,25);}catch(e){SV.disp[pk]=[];}
+ try{const {data}=await SB.from('orders').select('order_no,created_at,status,total_pcs,total_mrp,event').eq('party_key',pk).order('created_at',{ascending:false}).limit(15);SV.ord[pk]=data||[];}catch(e){SV.ord[pk]=[];}
  if(EXL.event){try{const {data}=await SB.rpc('expo_party',{p_party_key:pk,p_event:EXL.event});SV.expo[pk+'|'+EXL.event]=data||null;}catch(e){}}
  if(location.hash==='#shopview')go('shopview');}
 VIEWS.shoppick=function(){return `<div><h1>👁 Shop's app view</h1><div class="sub">Type the party name, tap it, and show the shop its own Topller app screen.</div></div><div class=\"card\" style=\"gap:6px\"><div class=\"t\">👁 Show a shop its app</div><input type=\"search\" id=\"svQ\" placeholder=\"Type party name or city\" autocomplete=\"off\"><div id=\"svRes\"></div></div>`;};
@@ -1315,20 +1316,33 @@ VIEWS.shopview=function(){const pk=SV.pk;if(!pk||IS_DEALER)return '<div class="s
  const exCard=ex&&(ex.target||ex.booked)?(()=>{const t=+ex.target||0,b=+ex.booked||0,p=t?Math.round(b*100/t):0,c=p>=100?'var(--good)':p>=60?'var(--accent)':'var(--warn)';
   return `<div class="card"><h2>🎪 ${esc(EXL.event)}</h2><div class="row"><div class="main"><div class="t">Booked so far: ${num(b)} pcs</div><div class="s">${t?'Season target '+num(t)+' pcs':''}${ex.auto?' · last summer you took '+num(ex.auto)+' pcs':''}</div></div><div class="r"><b style="font-size:20px;color:${c}">${t?p+'%':''}</b></div></div>
    ${t?`<div class="bar" style="height:10px"><i style="width:${Math.min(100,p)}%;background:${c}"></i></div><div style="font-weight:700;margin-top:6px;color:${b>=t?'var(--good)':'var(--bad)'}">${b>=t?'✓ Target reached. Thank you!':'👉 '+num(t-b)+' pcs more to reach the season target'}</div>`:''}</div>`;})():'';
- return `<button class="btn ghost" onclick="history.back()" style="align-self:flex-start;padding:7px 12px">‹ Back</button>
- <div style="background:#fff4d6;border:1px solid #ecd3a4;border-radius:10px;padding:8px 12px;font-size:13px;color:#16233a">👁 <b>Shop's view</b>: this is what ${esc(name)} sees in their own Topller app.</div>
- <div><h1>Namaste ${esc(name)}</h1><div class="sub">${esc(city)} · Data as of ${dmy(M.asOf)}</div></div>
- <div class="tiles"><div class="tile"><span class="k">To pay Topller</span><span class="v">${inr(bal)}</span></div><div class="tile ${late>0?'alert':''}"><span class="k">Over 90 days</span><span class="v">${inr(late)}</span><span class="go">${late>0?'Please pay':'All good ✓'}</span></div></div>
+ const allPend=os?os.items.filter(r=>r.amt>0).sort((a,b)=>b.age-a.age):[];const ords=SV.ord[pk]||[];
+ const TB=[['home','🏠','Home'],['pay','⏰','Payments'],['bills','🧾','Bills & parcels'],['orders','📦','Orders'],['buy','💡','What to buy'],['new','✨','New designs']];
+ const tabs=`<div style="position:sticky;top:0;z-index:5;background:var(--paper,#eef0f2);padding:4px 0;display:flex;gap:6px;overflow-x:auto">${TB.map(([k,i,l])=>`<button class="btn ${SV.tab===k?'':'ghost'}" data-svt="${k}" style="flex:0 0 auto;padding:7px 12px;min-height:40px;white-space:nowrap">${i} ${l}</button>`).join('')}</div>`;
+ const menu=[['acct','📒','See your account','Full statement · view, download or print'],['pay','⏰','Pending payments','Which bill is pending and when to pay'],['bills','🧾','Bills & parcels','Bills, LR number and transport'],['orders','📦','Your orders','Orders booked with Topller'],['buy','💡','What to buy?','Designs and colours picked for your shop'],['new','✨','New designs','Added in the last 60 days']];
+ const head=`<button class="btn ghost" onclick="history.back()" style="align-self:flex-start;padding:7px 12px">‹ Back</button>
+ <div style="background:#fff4d6;border:1px solid #ecd3a4;border-radius:10px;padding:8px 12px;font-size:13px;color:#16233a">👁 <b>Shop's view</b>: this is what ${esc(name)} sees in their own Topller app.</div>${tabs}`;
+ let body='';
+ if(SV.tab==='home')body=`<div><h1>Namaste ${esc(name)}</h1><div class="sub">${esc(city)} · Data as of ${dmy(M.asOf)}</div></div>
+ <div class="tiles"><button class="tile" data-svt="pay"><span class="k">To pay Topller</span><span class="v">${inr(bal)}</span><span class="go">See bills ›</span></button><button class="tile ${late>0?'alert':''}" data-svt="pay"><span class="k">Over 90 days</span><span class="v">${inr(late)}</span><span class="go">${late>0?'Please pay ›':'All good ✓'}</span></button></div>
  ${exCard}
- <button class="btn" id="svBook" style="width:100%;min-height:56px;font-size:17px">🛒 Book order for ${esc(name)}</button>
- <button class="btn ghost" id="svLed" style="width:100%">📒 Full account statement</button><div class="sub" id="svMsg"></div>
- ${pend.length?`<div class="card"><h2>⏰ Pending bills <small>${inr(bal)}</small></h2>${pend.map(r=>`<div class="row"><div class="main"><div class="t">Bill ${esc(r.doc||'')} · ${dmy(String(r.dt||'').slice(0,10))}</div><div class="s">${dueTxt(r)}</div></div><div class="r"><b>${inr(r.amt)}</b></div></div>`).join('')}</div>`:''}
- ${disp.length?`<div class="card"><h2>🚚 Last parcels</h2>${disp.map(d=>`<div class="row"><div class="main"><div class="t">${d.bill?'Bill '+esc(d.bill):'Packing slip'} · ${num(d.pcs)} pcs</div><div class="s">${d.dt?dmy(String(d.dt).slice(0,10)):''}${d.lr?' · LR '+esc(d.lr):' · LR awaited'}${d.tr?' · '+esc(title(d.tr)):''}</div></div></div>`).join('')}</div>`:''}
- ${loading?'<div class="sub">Looking at what sells in this shop…</div>':plan?`${plan.fav.length?`<div class="card"><h2>⭐ Your best sellers, available now</h2>${plan.fav.slice(0,5).map(s=>desRow(s,'')).join('')}</div>`:''}
-  ${plan.fresh.length?`<div class="card"><h2>💡 Picked for your shop</h2>${plan.fresh.slice(0,5).map(s=>desRow(s,'')).join('')}</div>`:''}`:''}
- ${nw.length?`<div class="card"><h2>✨ New designs <small>${nw.length}</small></h2>${nw.slice(0,5).map(s=>desRow(s,'added '+dmy(String(s.cdt).slice(0,10)))).join('')}</div>`:''}`;};
+ <div class="card">${menu.map(([k,i,t,d])=>`<div class="row click" ${k==='acct'?'id="svLed2"':`data-svt="${k}"`} tabindex="0"><div class="main"><div class="t">${i} ${t}</div><div class="s">${d}</div></div><div class="r">›</div></div>`).join('')}</div>
+ <button class="btn" id="svBook" style="width:100%;min-height:56px;font-size:17px">🛒 Book order for ${esc(name)}</button><div class="sub" id="svMsg"></div>`;
+ else if(SV.tab==='pay')body=`<div><h1>Pending payments</h1><div class="sub">Bills not paid yet, oldest first · total ${inr(bal)}</div></div>
+ <div class="card">${allPend.map(r=>`<div class="row"><div class="main"><div class="t">Bill ${esc(r.doc||'')} · ${dmy(String(r.dt||'').slice(0,10))}</div><div class="s">${dueTxt(r)}</div></div><div class="r"><b>${inr(r.amt)}</b></div></div>`).join('')||'<div class="sub">Nothing pending. Thank you! ✓</div>'}</div>
+ <button class="btn ghost" id="svLed" style="width:100%">📒 Full account statement</button><div class="sub" id="svMsg"></div>`;
+ else if(SV.tab==='bills')body=`<div><h1>Bills & parcels</h1><div class="sub">Newest first</div></div>
+ <div class="card">${disp.map(d=>`<div class="row"><div class="main"><div class="t">${d.bill?'Bill '+esc(d.bill):'Packing slip'} · ${num(d.pcs)} pcs</div><div class="s">${d.dt?dmy(String(d.dt).slice(0,10)):''}${d.lr?' · LR '+esc(d.lr):' · LR awaited'}${d.tr?' · '+esc(title(d.tr)):''}</div></div></div>`).join('')||(SV.disp[pk]===undefined||loading?'<div class="sub">Loading…</div>':'<div class="sub">No parcels yet.</div>')}</div>`;
+ else if(SV.tab==='orders')body=`<div><h1>Your orders</h1><div class="sub">Orders booked with Topller</div></div>
+ <div class="card">${ords.map(o=>`<div class="row"><div class="main"><div class="t">${esc(o.order_no||'')} · ${num(o.total_pcs||0)} pcs</div><div class="s">${new Date(o.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}${o.event?' · '+esc(o.event):''}</div></div><div class="r"><span class="pill p-muted">${esc(title(o.status||''))}</span></div></div>`).join('')||'<div class="sub">No orders yet.</div>'}</div>`;
+ else if(SV.tab==='buy')body=`<div><h1>What to buy?</h1><div class="sub">Picked for your shop from what you bought</div></div>${loading?'<div class="sub">Looking at what sells in this shop…</div>':plan?`${plan.fav.length?`<div class="card"><h2>⭐ Your best sellers, available now</h2>${plan.fav.slice(0,8).map(s=>desRow(s,'')).join('')}</div>`:''}${plan.fresh.length?`<div class="card"><h2>💡 Picked for your shop</h2>${plan.fresh.slice(0,10).map(s=>desRow(s,'')).join('')}</div>`:''}`:'<div class="sub">Not enough past buying to suggest designs yet.</div>'}`;
+ else body=`<div><h1>New designs</h1><div class="sub">Added in the last 60 days</div></div><div class="card">${nw.map(s=>desRow(s,'added '+dmy(String(s.cdt).slice(0,10)))).join('')||'<div class="sub">No new designs right now.</div>'}</div>`;
+ return head+body;};
 function bindShopView(){const pk=SV.pk;const P=PARTIES.find(p=>p.party_key===pk);
- const lb=document.getElementById('svLed');if(lb)lb.onclick=async()=>{const w=window.open('','_blank');const m=document.getElementById('svMsg');m.textContent='Opening statement…';const url=await makeLedgerLink(pk);if(!url){m.textContent='Could not open the statement. Please try again.';if(w)w.close();return;}m.textContent='';if(w)w.location=url;else location.href=url;};
+ V.querySelectorAll('[data-svt]').forEach(b=>b.onclick=()=>{SV.tab=b.dataset.svt;go('shopview');window.scrollTo(0,0);});
+
+ const openLed=async()=>{const w=window.open('','_blank');const m=document.getElementById('svMsg')||{};m.textContent='Opening statement…';const url=await makeLedgerLink(pk);if(!url){m.textContent='Could not open the statement. Please try again.';if(w)w.close();return;}m.textContent='';if(w)w.location=url;else location.href=url;};
+ ['svLed','svLed2'].forEach(id=>{const b=document.getElementById(id);if(b)b.onclick=openLed;});
  const bb=document.getElementById('svBook');if(bb)bb.onclick=()=>{if(!P)return;if(exIsOn()&&EXL.event){EXL.party=P;EXL.shop=null;EXL.draft=null;EXL.step='scan';exSave();go('expo');}else{BK.party=P;go('book');}};}
 async function exSendOne(x){const {data,error}=await SB.rpc('place_exhibit_order',{p_event:x.event,p_party_key:x.party_key||null,p_shop:x.shop||null,p_remarks:x.remarks||'',p_lines:x.lines,p_client_id:x.cid});
  if(error){const net=/fetch|network|Failed to|timeout|Load failed/i.test(error.message||'');const e=new Error(/place_exhibit_order|schema cache/i.test(error.message)?'run 35_exhibition_booking.sql in Supabase first':error.message);e.net=net;throw e;}return data;}
