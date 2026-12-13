@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=94;
+const APP_V=95;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -944,7 +944,7 @@ VIEWS.expo=function(){if(EXL.step==='scan'&&!EXL.party&&!EXL.shop)EXL.step='shop
   <div class="sub" id="exSm" style="color:var(--bad)"></div><button class="btn" data-ex="shopok">Next: scan samples</button><button class="btn ghost" data-ex="back">Back</button></div>`;}
  const t=exTot();const who=EXL.party?title(EXL.party.party)+(EXL.party.city?', '+title(EXL.party.city):''):title(EXL.shop.shop)+', '+title(EXL.shop.city)+' (new shop)';
  const G=Object.values(EXL.lines).filter(g=>Object.values(g.q).some(v=>v>0)).sort((a,b)=>b.at-a.at);
- return head+`<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(who)}</div></div><div class="r"><button class="btn ghost" data-ex="shop" style="padding:7px 10px">Change</button></div></div>${exTargetHtml(t.pcs)}</div>
+ return head+`<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(who)}</div></div><div class="r"><button class="btn ghost" data-ex="shop" style="padding:7px 10px">Change</button></div></div>${exTargetHtml(t.pcs)}${EXL.party?'<button class="btn ghost" data-ex="shopview" style="width:100%;margin-top:8px">👁 Show the shop its own app screen</button>':''}</div>
  <button class="btn" data-ex="scan" style="width:100%;min-height:64px;font-size:18px">📷  Scan folder / sample tag</button>
  <div style="display:flex;gap:8px"><input type="search" id="exType" placeholder="No tag? Type design no." style="flex:1"><button class="btn ghost" data-ex="type">Find</button></div>
  <div class="sub" id="exMsg">${esc(EXL.msg)}</div>
@@ -1288,6 +1288,42 @@ function bindXT(){const g=x=>document.getElementById(x);
  {const c=g('xtCsv');if(c)c.onclick=()=>{const qf=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['exhibition','party','city','state','agent','salesman','mobile','target_pcs','target_from','last_summer_pcs','booked_pcs','booked_mrp','percent','balance_pcs','orders']];
   xtCalc(XT.rows[XT.ev]||[]).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([XT.ev==='*'?'All':XT.ev,r.party,r.city,r.state,r.agent,r.salesman,r.mobile,r.t,r.own_target?'office':'last summer',r.last_summer,r.b,r.booked_mrp,r.t?r.pct:'',r.bal,r.orders]));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(qf).join(',')).join('\r\n')],{type:'text/csv'}));a.download='Topller-target-tracker.csv';a.click();};}}
+
+/* ---------- SHOP VIEW: show a party (e.g. at the exhibition) what their Topller app shows them ---------- */
+const SV={pk:null,prof:{},disp:{},expo:{}};
+function shopView(pk){SV.pk=pk;go('shopview');}
+async function svLoad(pk){SV.prof[pk]='loading';
+ try{const {data}=await SB.from('party_profile').select('profile').eq('party_key',pk).maybeSingle();SV.prof[pk]=(data&&data.profile)||null;}catch(e){SV.prof[pk]=null;}
+ try{const {data}=await SB.from('dispatch_lines').select('pack_key,pack_dt,lr_no,transport,bill_no,bill_dt,qty').eq('party_key',pk).order('id',{ascending:false}).limit(500);
+  const P={};(data||[]).forEach(r=>{const g=P[r.pack_key]=P[r.pack_key]||{dt:r.bill_dt||r.pack_dt,bill:r.bill_no,lr:r.lr_no,tr:r.transport,pcs:0};g.pcs+=+r.qty||0;});
+  SV.disp[pk]=Object.values(P).sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||''))).slice(0,3);}catch(e){SV.disp[pk]=[];}
+ if(EXL.event){try{const {data}=await SB.rpc('expo_party',{p_party_key:pk,p_event:EXL.event});SV.expo[pk+'|'+EXL.event]=data||null;}catch(e){}}
+ if(location.hash==='#shopview')go('shopview');}
+VIEWS.shopview=function(){const pk=SV.pk;if(!pk||IS_DEALER)return '<div class="sub">Choose a party first.</div>';
+ const P=PARTIES.find(p=>p.party_key===pk)||{};const os=shopOs(pk);const name=title(P.party||(os&&os.name)||pk),city=title(P.city||(os&&os.city)||'');
+ if(SV.prof[pk]===undefined)svLoad(pk);const loading=SV.prof[pk]==='loading';
+ const bal=os?Math.max(0,os.bal):0,late=os?Math.max(0,os.od90):0;
+ const plan=!loading&&SV.prof[pk]?catPlan(SV.prof[pk]):null;const nw=NEW_LIST();const disp=SV.disp[pk]||[];
+ const ex=EXL.event?SV.expo[pk+'|'+EXL.event]:null;
+ const pend=os?os.items.filter(r=>r.amt>0).sort((a,b)=>b.age-a.age).slice(0,5):[];
+ const exCard=ex&&(ex.target||ex.booked)?(()=>{const t=+ex.target||0,b=+ex.booked||0,p=t?Math.round(b*100/t):0,c=p>=100?'var(--good)':p>=60?'var(--accent)':'var(--warn)';
+  return `<div class="card"><h2>🎪 ${esc(EXL.event)}</h2><div class="row"><div class="main"><div class="t">Booked so far: ${num(b)} pcs</div><div class="s">${t?'Season target '+num(t)+' pcs':''}${ex.auto?' · last summer you took '+num(ex.auto)+' pcs':''}</div></div><div class="r"><b style="font-size:20px;color:${c}">${t?p+'%':''}</b></div></div>
+   ${t?`<div class="bar" style="height:10px"><i style="width:${Math.min(100,p)}%;background:${c}"></i></div><div style="font-weight:700;margin-top:6px;color:${b>=t?'var(--good)':'var(--bad)'}">${b>=t?'✓ Target reached. Thank you!':'👉 '+num(t-b)+' pcs more to reach the season target'}</div>`:''}</div>`;})():'';
+ return `<button class="btn ghost" onclick="history.back()" style="align-self:flex-start;padding:7px 12px">‹ Back</button>
+ <div style="background:#fff4d6;border:1px solid #ecd3a4;border-radius:10px;padding:8px 12px;font-size:13px;color:#16233a">👁 <b>Shop's view</b>: this is what ${esc(name)} sees in their own Topller app.</div>
+ <div><h1>Namaste ${esc(name)}</h1><div class="sub">${esc(city)} · Data as of ${dmy(M.asOf)}</div></div>
+ <div class="tiles"><div class="tile"><span class="k">To pay Topller</span><span class="v">${inr(bal)}</span></div><div class="tile ${late>0?'alert':''}"><span class="k">Over 90 days</span><span class="v">${inr(late)}</span><span class="go">${late>0?'Please pay':'All good ✓'}</span></div></div>
+ ${exCard}
+ <button class="btn" id="svBook" style="width:100%;min-height:56px;font-size:17px">🛒 Book order for ${esc(name)}</button>
+ <button class="btn ghost" id="svLed" style="width:100%">📒 Full account statement</button><div class="sub" id="svMsg"></div>
+ ${pend.length?`<div class="card"><h2>⏰ Pending bills <small>${inr(bal)}</small></h2>${pend.map(r=>`<div class="row"><div class="main"><div class="t">Bill ${esc(r.doc||'')} · ${dmy(String(r.dt||'').slice(0,10))}</div><div class="s">${dueTxt(r)}</div></div><div class="r"><b>${inr(r.amt)}</b></div></div>`).join('')}</div>`:''}
+ ${disp.length?`<div class="card"><h2>🚚 Last parcels</h2>${disp.map(d=>`<div class="row"><div class="main"><div class="t">${d.bill?'Bill '+esc(d.bill):'Packing slip'} · ${num(d.pcs)} pcs</div><div class="s">${d.dt?dmy(String(d.dt).slice(0,10)):''}${d.lr?' · LR '+esc(d.lr):' · LR awaited'}${d.tr?' · '+esc(title(d.tr)):''}</div></div></div>`).join('')}</div>`:''}
+ ${loading?'<div class="sub">Looking at what sells in this shop…</div>':plan?`${plan.fav.length?`<div class="card"><h2>⭐ Your best sellers, available now</h2>${plan.fav.slice(0,5).map(s=>desRow(s,'')).join('')}</div>`:''}
+  ${plan.fresh.length?`<div class="card"><h2>💡 Picked for your shop</h2>${plan.fresh.slice(0,5).map(s=>desRow(s,'')).join('')}</div>`:''}`:''}
+ ${nw.length?`<div class="card"><h2>✨ New designs <small>${nw.length}</small></h2>${nw.slice(0,5).map(s=>desRow(s,'added '+dmy(String(s.cdt).slice(0,10)))).join('')}</div>`:''}`;};
+function bindShopView(){const pk=SV.pk;const P=PARTIES.find(p=>p.party_key===pk);
+ const lb=document.getElementById('svLed');if(lb)lb.onclick=async()=>{const w=window.open('','_blank');const m=document.getElementById('svMsg');m.textContent='Opening statement…';const url=await makeLedgerLink(pk);if(!url){m.textContent='Could not open the statement. Please try again.';if(w)w.close();return;}m.textContent='';if(w)w.location=url;else location.href=url;};
+ const bb=document.getElementById('svBook');if(bb)bb.onclick=()=>{if(!P)return;if(exIsOn()&&EXL.event){EXL.party=P;EXL.shop=null;EXL.draft=null;EXL.step='scan';exSave();go('expo');}else{BK.party=P;go('book');}};}
 async function exSendOne(x){const {data,error}=await SB.rpc('place_exhibit_order',{p_event:x.event,p_party_key:x.party_key||null,p_shop:x.shop||null,p_remarks:x.remarks||'',p_lines:x.lines,p_client_id:x.cid});
  if(error){const net=/fetch|network|Failed to|timeout|Load failed/i.test(error.message||'');const e=new Error(/place_exhibit_order|schema cache/i.test(error.message)?'run 35_exhibition_booking.sql in Supabase first':error.message);e.net=net;throw e;}return data;}
 let EXBUSY=false;async function exFlush(){if(EXBUSY)return;const q=exQ();if(!q.length)return;EXBUSY=true;const left=[];let sent=0;
@@ -1308,6 +1344,7 @@ function bindExpo(k){{const mic=document.getElementById('mic');if(mic)mic.style.
   if(a==='event'){EXL.step='event';EXH.list=null;go('expo');}
   if(a==='evok'){const v=g('exEv').value.trim();if(v.length<3){g('exEv').focus();return;}EXL.event=v;try{localStorage.setItem('tp_event',v);}catch(e){}EXL.step=(EXL.party||EXL.shop)?'scan':'shop';exSave();go('expo');}
   if(a==='newshop'){EXL.step='newshop';EXL.draft=null;go('expo');}
+   if(a==='shopview'&&EXL.party){shopView(EXL.party.party_key);return;}
    if(a==='ocrcam'||a==='ocrgal'){const fi=g(a==='ocrcam'?'exOcrCam':'exOcrGal');if(fi){fi.value='';fi.click();}}
    if(a==='gstportal')exGstPortal(b.dataset.g);
    if(a==='dupbook'){const p=PARTIES.find(x=>x.party_key===b.dataset.k)||(EXH.dupres||[]).find(x=>x.party_key===b.dataset.k);if(p){EXL.party=p;EXL.shop=null;EXL.draft=null;EXL.step='scan';exSave();go('expo');}}
@@ -1378,7 +1415,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
+function bindExpoTags(k){if(k==='shopview')bindShopView();if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
  V.querySelectorAll('[data-extc]').forEach(c=>c.onchange=()=>{if(c.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];go('expotags');});
  {const a=g('extAll');if(a)a.onchange=()=>{V.querySelectorAll('[data-extc]').forEach(c=>{if(a.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];});const y=window.scrollY;go('expotags');window.scrollTo(0,y);};}
@@ -2301,6 +2338,7 @@ function openParty(name){const p=parties.find(x=>x.name===name);if(!p)return;con
  ${wa?`<a class="btn wa" style="background:#1f8a4c;color:#fff" href="${wa}" target="_blank" rel="noopener">Send reminder on WhatsApp</a>`:'<div class="sub">No mobile number in Pratham for this party. Add it in the party master to enable WhatsApp reminders.</div>'}
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="sendLed">Send ledger on WhatsApp</button><button class="btn ghost" id="viewLed">View ledger</button></div>
  <div class="sub" id="ledMsg"></div>
+ <button class="btn ghost" id="svOpen" style="width:100%;margin-top:8px">👁 Shop's app view (show the party)</button>
  <div id="billBox"></div>
  <button class="btn ghost" id="closeS">Close</button>`;
  document.getElementById('sheetBg').classList.add('open');document.getElementById('closeS').onclick=closeSheet;
@@ -2309,6 +2347,7 @@ function openParty(name){const p=parties.find(x=>x.name===name);if(!p)return;con
    const {data,error}=await SB.rpc('make_ledger_link',{p_party_key:p.pk});
    if(error){m.textContent='Could not make the link: '+(error.message||'please try again')+'. If this says the function is missing, run 06_party_ledger.sql in Supabase.';if(w)w.close();return null;}
    m.textContent='';return APP_ORIGIN+'/ledger.html#'+data;};
+ {const sv=document.getElementById('svOpen');if(sv)sv.onclick=()=>{closeSheet();shopView(p.pk);};}
  document.getElementById('sendLed').onclick=async()=>{const w=window.open('','_blank');const url=await mk(w);if(!url)return;
    const msg=`Namaste ${title(p.name)} ji,\nYour account statement from Topller (as of ${dmy(M.asOf)}):\n${url}\n\nPlease check and tap "Balance is correct" or "I have a difference" on the page.\n— Team Topller`;
    const mob=String(p.mobile||'').replace(/\D/g,'').slice(-10);const wa=(mob.length===10?`https://wa.me/91${mob}`:'https://wa.me/')+'?text='+encodeURIComponent(msg);
