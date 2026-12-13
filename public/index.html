@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=99;
+const APP_V=100;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -446,7 +446,7 @@ myhome(){const cols=['var(--good)','#5f9e78','var(--warn)','#d0703a','var(--bad)
  return `<div><h1>Namaste, ${esc(OPTS.name.split(' ')[0])} ji</h1><div class="sub">${[OPTS.states&&OPTS.states.length?'States: '+esc(OPTS.states.map(title).join(', ')):'',OPTS.agents&&OPTS.agents.length?'Agents: '+esc(OPTS.agents.map(title).join(', ')):''].filter(Boolean).join(' · ')||'Your parties and money due.'}</div></div>
  <div class="tiles"><button class="tile" data-tile="all"><span class="k">My parties with dues</span><span class="v">${parties.filter(p=>p.bal>1).length}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="all"><span class="k">Outstanding</span><span class="v">${inr(outTotal)}</span><span class="go">See all dues ›</span></button>
  <button class="tile alert" data-tile="90"><span class="k">Over 90 days</span><span class="v">${inr(od90)}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="365"><span class="k">Over 1 year</span><span class="v">${inr(od365)}</span><span class="go">See parties ›</span></button></div>
- <div id="myTarget"></div><div class="card" style="gap:6px"><div class="t">👁 Show a shop its app</div><input type="search" id="svQ" placeholder="Type party name or city" autocomplete="off"><div id="svRes"></div></div><button class="btn ghost" data-go="promises">Payment promises ›</button><button class="btn ghost" data-go="extrack">🎯 Exhibition target tracker ›</button>
+ <div id="myTarget"></div><button class="btn ghost" data-go="promises">Payment promises ›</button><button class="btn ghost" data-go="extrack">🎯 Exhibition target tracker ›</button>
  <div class="card"><h2>By bill age</h2><div class="bar" style="height:14px">${aging.map((a,i)=>`<i style="width:${a[1]/posTot*100}%;background:${cols[i]}"></i>`).join('')}</div><div class="legend">${aging.map((a,i)=>`<span style="--c:${cols[i]}">${a[0]} d · ${inr(a[1])}</span>`).join('')}</div></div>
  <div class="card"><h2>Collect first <small>over 90 days</small></h2>${top10.map(p=>`<div class="row click" data-party="${esc(p.name)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.name))}</div><div class="s">${esc(title(p.city))} · due ${inr(p.bal)}</div></div><div class="r"><b style="color:var(--bad)">${inr(p.od90)}</b><span class="pill ${p.maxAge>365?'p-bad':'p-warn'}">${p.maxAge} days</span></div></div>`).join('')||'<div class="sub">Nothing over 90 days. Well done.</div>'}
  <button class="btn ghost" data-go="collect">All my parties</button></div>`;},
@@ -454,7 +454,7 @@ home(){const lbl=sales.map(r=>[MON[+r.ym.slice(5,7)-1],r.amt]);const best=lbl.re
  const cols=['var(--good)','#5f9e78','var(--warn)','#d0703a','var(--bad)','#7a1f1f'];const posTot=aging.reduce((a,b)=>a+b[1],0)||1;
  return `<div><h1>Topller this year</h1><div class="sub">Financial year ${M.fyStart}–${String(M.fyStart+1).slice(2)}, from your Pratham data.</div></div>
  ${['owner','accounts'].includes(OPTS.role)?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-go="brief">Morning brief ›</button><button class="btn ghost" data-go="tools">Tools${APPR&&APPR.length?' · '+APPR.length+' to approve':''} ›</button></div>`:''}
- <div class="card" style="gap:6px"><div class="t">👁 Show a shop its app</div><input type="search" id="svQ" placeholder="Type party name or city" autocomplete="off"><div id="svRes"></div></div>
+ ${OPTS.role==='owner'?'<div class="card" style="gap:6px"><div class="t">👁 Show a shop its app</div><input type="search" id="svQ" placeholder="Type party name or city" autocomplete="off"><div id="svRes"></div></div>':''}
  <div class="tiles">
   <div class="tile"><span class="k">Sales billed (before GST)</span><span class="v">${inr(gross)}</span><span class="n">${num(nBills)} bills · ${num(qty)} pcs</span></div>
   <div class="tile"><span class="k">Payments received</span><span class="v">${inr(recd)}</span><span class="n">${num(rcpt.reduce((a,r)=>a+r.n,0))} receipts</span></div>
@@ -673,7 +673,7 @@ VIEWS.book=function(){const DL=OPTS.role==='dealer';if(DL&&!BK.party&&PARTIES.le
   <div class="card">${list.map(p=>`<div class="row click" data-bparty="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.state?' · '+esc(title(p.state)):''}${p.agent?' · '+esc(title(p.agent)):''}</div></div><div class="r"><span class="pill p-acc">Select</span></div></div>`).join('')||'<div class="sub">No party found.</div>'}</div>`;}
  const q=BK.sq.trim().toUpperCase();const pool=STYLE_LIST.filter(s=>!q||(s.style+' '+s.fit).toUpperCase().includes(q));const all=pool.filter(s=>!HIDDEN.has(String(s.style)));
  const list=(BK.mode==='hidden'?pool.filter(s=>HIDDEN.has(String(s.style))):all.filter(s=>BK.mode==='all'||s.status===BK.mode)).slice(0,100);const t=cartTotals();
- return `<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(title(BK.party.party))}</div><div class="s">${esc(title(BK.party.city||''))}${BK.party.state?' · '+esc(title(BK.party.state)):''}</div></div><div class="r">${DL&&PARTIES.length<2?'':'<button class="btn ghost" data-bk="party" style="padding:7px 10px">Change</button>'}</div></div>${DL?'':'<button class="btn ghost" id="bkSV" style="width:100%;margin-top:6px">👁 Show the shop its own app screen</button>'}</div>
+ return `<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(title(BK.party.party))}</div><div class="s">${esc(title(BK.party.city||''))}${BK.party.state?' · '+esc(title(BK.party.state)):''}</div></div><div class="r">${DL&&PARTIES.length<2?'':'<button class="btn ghost" data-bk="party" style="padding:7px 10px">Change</button>'}</div></div>${DL||OPTS.role!=='owner'?'':'<button class="btn ghost" id="bkSV" style="width:100%;margin-top:6px">👁 Show the shop its own app screen</button>'}</div>
  ${DL?'<button class="btn ghost" data-go="rtips" style="width:100%">💡 What to buy? Designs picked for your shop ›</button>':`<button class="btn" data-bk="cat" style="width:100%;background:#6b4fa0;color:#fff">Catalogue for ${esc(title(BK.party.party))} (PDF)</button>`}
  <div class="sub">${DL?'Scan the QR tag on the sample, or tap a fit and choose a design':'Step 2 of 2 · tap a style, enter quantity by shade and size'}</div>
  <button class="btn" data-bk="scan" style="width:100%;min-height:56px;font-size:17px">📷  Scan sample tag</button>
@@ -945,7 +945,7 @@ VIEWS.expo=function(){if(EXL.step==='scan'&&!EXL.party&&!EXL.shop)EXL.step='shop
   <div class="sub" id="exSm" style="color:var(--bad)"></div><button class="btn" data-ex="shopok">Next: scan samples</button><button class="btn ghost" data-ex="back">Back</button></div>`;}
  const t=exTot();const who=EXL.party?title(EXL.party.party)+(EXL.party.city?', '+title(EXL.party.city):''):title(EXL.shop.shop)+', '+title(EXL.shop.city)+' (new shop)';
  const G=Object.values(EXL.lines).filter(g=>Object.values(g.q).some(v=>v>0)).sort((a,b)=>b.at-a.at);
- return head+`<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(who)}</div></div><div class="r"><button class="btn ghost" data-ex="shop" style="padding:7px 10px">Change</button></div></div>${exTargetHtml(t.pcs)}${EXL.party?'<button class="btn ghost" data-ex="shopview" style="width:100%;margin-top:8px">👁 Show the shop its own app screen</button>':''}</div>
+ return head+`<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(who)}</div></div><div class="r"><button class="btn ghost" data-ex="shop" style="padding:7px 10px">Change</button></div></div>${exTargetHtml(t.pcs)}${EXL.party&&OPTS.role==='owner'?'<button class="btn ghost" data-ex="shopview" style="width:100%;margin-top:8px">👁 Show the shop its own app screen</button>':''}</div>
  <button class="btn" data-ex="scan" style="width:100%;min-height:64px;font-size:18px">📷  Scan folder / sample tag</button>
  <div style="display:flex;gap:8px"><input type="search" id="exType" placeholder="No tag? Type design no." style="flex:1"><button class="btn ghost" data-ex="type">Find</button></div>
  <div class="sub" id="exMsg">${esc(EXL.msg)}</div>
@@ -1065,7 +1065,7 @@ async function exLoadExh(){try{const {data,error}=await SB.from('exhibitions').s
 const exIsOn=()=>OPTS.role!=='agent'&&!!(EXH.list&&EXH.list.some(x=>x.on&&x.name===EXL.event));
 let EXFT=null;function exFindParties(q){clearTimeout(EXFT);EXFT=setTimeout(async()=>{const k=EXL.event+'|'+q;try{const {data,error}=await SB.rpc('expo_parties',{p_event:EXL.event,p_q:q});EXH.res[k]=error?[]:(data||[]).map(p=>Object.assign(p,{far:!p.mine}));}catch(e){EXH.res[k]=[];}
  if(location.hash==='#expo'&&EXL.step==='shop'&&EXL.pq.trim().toUpperCase()===q){const el=document.getElementById('exPq');const pos=el?el.selectionStart:0;go('expo');const n=document.getElementById('exPq');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}}},350);}
-VIEWS.exhibits=function(){if(EXH.list===null){exLoadExh();return '<div class="sub">Loading…</div>';}const td=new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10);
+VIEWS.exhibits=function(){if(!['owner','office'].includes(OPTS.role))return '<div class="sub">Only the owner and office can open or change exhibitions.</div>';if(EXH.list===null){exLoadExh();return '<div class="sub">Loading…</div>';}const td=new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10);
  return `<div><h1>Exhibitions</h1><div class="sub">While an exhibition is on (its dates), salespersons booking there can find any party of any state or agent; agents still see only their own parties. Everyone chooses the exhibition from this list. The order counts for the party's own salesperson / agent.</div></div>
  <div class="card">${EXH.list.slice().reverse().map(x=>`<div class="row"><div class="main"><div class="t">${esc(x.name)}</div><div class="s">${esc(title(x.city||''))} · ${dmy(x.start_date)} – ${dmy(x.end_date)}</div></div><div class="r">${x.on?'<span class="pill p-good">On now</span>':x.end_date<td?'<span class="pill p-muted">Over</span>':'<span class="pill p-acc">Coming</span>'}<button class="btn ghost" data-exhdel="${x.id}" style="padding:4px 10px;min-height:34px">Remove</button></div></div>`).join('')||'<div class="sub">No exhibitions yet.</div>'}</div>
  <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">Open an exhibition</div>
@@ -1301,12 +1301,12 @@ async function svLoad(pk){SV.prof[pk]='loading';
  try{const {data}=await SB.from('orders').select('order_no,created_at,status,total_pcs,total_mrp,event').eq('party_key',pk).order('created_at',{ascending:false}).limit(15);SV.ord[pk]=data||[];}catch(e){SV.ord[pk]=[];}
  if(EXL.event){try{const {data}=await SB.rpc('expo_party',{p_party_key:pk,p_event:EXL.event});SV.expo[pk+'|'+EXL.event]=data||null;}catch(e){}}
  if(location.hash==='#shopview')go('shopview');}
-VIEWS.shoppick=function(){return `<div><h1>👁 Shop's app view</h1><div class="sub">Type the party name, tap it, and show the shop its own Topller app screen.</div></div><div class=\"card\" style=\"gap:6px\"><div class=\"t\">👁 Show a shop its app</div><input type=\"search\" id=\"svQ\" placeholder=\"Type party name or city\" autocomplete=\"off\"><div id=\"svRes\"></div></div>`;};
+VIEWS.shoppick=function(){if(OPTS.role!=='owner')return '<div class="sub">Only the owner can use this.</div>';return `<div><h1>👁 Shop's app view</h1><div class="sub">Type the party name, tap it, and show the shop its own Topller app screen.</div></div><div class=\"card\" style=\"gap:6px\"><div class=\"t\">👁 Show a shop its app</div><input type=\"search\" id=\"svQ\" placeholder=\"Type party name or city\" autocomplete=\"off\"><div id=\"svRes\"></div></div>`;};
 function svSearchBind(){const q=document.getElementById('svQ'),out=document.getElementById('svRes');if(!q||!out)return;
  const draw=()=>{const t=q.value.trim().toUpperCase();if(t.length<2){out.innerHTML='';return;}const L=PARTIES.filter(p=>(String(p.party||'')+' '+String(p.city||'')).toUpperCase().includes(t)).slice(0,8);
   out.innerHTML=L.map(p=>`<div class="row click" data-svpk="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.agent?' · '+esc(title(p.agent)):''}</div></div><div class="r">›</div></div>`).join('')||'<div class="sub">No party found.</div>';
   out.querySelectorAll('[data-svpk]').forEach(r=>r.onclick=()=>shopView(r.dataset.svpk));};q.oninput=draw;draw();}
-VIEWS.shopview=function(){const pk=SV.pk;if(!pk||IS_DEALER)return '<div class="sub">Choose a party first.</div>';
+VIEWS.shopview=function(){const pk=SV.pk;if(OPTS.role!=='owner')return '<div class="sub">Only the owner can use this.</div>';if(!pk||IS_DEALER)return '<div class="sub">Choose a party first.</div>';
  const P=PARTIES.find(p=>p.party_key===pk)||{};const os=shopOs(pk);const name=title(P.party||(os&&os.name)||pk),city=title(P.city||(os&&os.city)||'');
  if(SV.prof[pk]===undefined)svLoad(pk);const loading=SV.prof[pk]==='loading';
  const bal=os?Math.max(0,os.bal):0,late=os?Math.max(0,os.od90):0;
@@ -2358,7 +2358,7 @@ function openParty(name){const p=parties.find(x=>x.name===name);if(!p)return;con
  ${wa?`<a class="btn wa" style="background:#1f8a4c;color:#fff" href="${wa}" target="_blank" rel="noopener">Send reminder on WhatsApp</a>`:'<div class="sub">No mobile number in Pratham for this party. Add it in the party master to enable WhatsApp reminders.</div>'}
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="sendLed">Send ledger on WhatsApp</button><button class="btn ghost" id="viewLed">View ledger</button></div>
  <div class="sub" id="ledMsg"></div>
- <button class="btn ghost" id="svOpen" style="width:100%;margin-top:8px">👁 Shop's app view (show the party)</button>
+ ${OPTS.role==='owner'?'<button class="btn ghost" id="svOpen" style="width:100%;margin-top:8px">👁 Shop\'s app view (show the party)</button>':''}
  <div id="billBox"></div>
  <button class="btn ghost" id="closeS">Close</button>`;
  document.getElementById('sheetBg').classList.add('open');document.getElementById('closeS').onclick=closeSheet;
@@ -2597,7 +2597,7 @@ const TOOL_LIST=[
  ['expotags','QR tags for folders','Exhibition tags, one per design',['owner','office']],
  ['fitsets','Exhibition sets','Suggested sets per fit (no job card)',['owner']],
  ['ptargets','Exhibition targets','Target pcs per party',['owner','office']],
-  ['shoppick','Shop\'s app view','Show any party the screen of their own Topller app',['owner','office','accounts','sales','agent']],
+  ['shoppick','Shop\'s app view','Show any party the screen of their own Topller app',['owner']],
   ['extrack','Target tracker','Exhibition: booked vs target, follow up parties',['owner','office','accounts','sales','agent']],
  ['plan','Make these sizes','Complete sets, re-cut alerts',['owner','office','production']],
  ['age','Stock age','Old stock and clearance',['owner','office']],
