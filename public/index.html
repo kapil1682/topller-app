@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=95;
+const APP_V=96;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -672,7 +672,7 @@ VIEWS.book=function(){const DL=OPTS.role==='dealer';if(DL&&!BK.party&&PARTIES.le
   <div class="card">${list.map(p=>`<div class="row click" data-bparty="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.state?' · '+esc(title(p.state)):''}${p.agent?' · '+esc(title(p.agent)):''}</div></div><div class="r"><span class="pill p-acc">Select</span></div></div>`).join('')||'<div class="sub">No party found.</div>'}</div>`;}
  const q=BK.sq.trim().toUpperCase();const pool=STYLE_LIST.filter(s=>!q||(s.style+' '+s.fit).toUpperCase().includes(q));const all=pool.filter(s=>!HIDDEN.has(String(s.style)));
  const list=(BK.mode==='hidden'?pool.filter(s=>HIDDEN.has(String(s.style))):all.filter(s=>BK.mode==='all'||s.status===BK.mode)).slice(0,100);const t=cartTotals();
- return `<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(title(BK.party.party))}</div><div class="s">${esc(title(BK.party.city||''))}${BK.party.state?' · '+esc(title(BK.party.state)):''}</div></div><div class="r">${DL&&PARTIES.length<2?'':'<button class="btn ghost" data-bk="party" style="padding:7px 10px">Change</button>'}</div></div></div>
+ return `<div class="card"><div class="row"><div class="main"><div class="sub">Order for</div><div class="t">${esc(title(BK.party.party))}</div><div class="s">${esc(title(BK.party.city||''))}${BK.party.state?' · '+esc(title(BK.party.state)):''}</div></div><div class="r">${DL&&PARTIES.length<2?'':'<button class="btn ghost" data-bk="party" style="padding:7px 10px">Change</button>'}</div></div>${DL?'':'<button class="btn ghost" id="bkSV" style="width:100%;margin-top:6px">👁 Show the shop its own app screen</button>'}</div>
  ${DL?'<button class="btn ghost" data-go="rtips" style="width:100%">💡 What to buy? Designs picked for your shop ›</button>':`<button class="btn" data-bk="cat" style="width:100%;background:#6b4fa0;color:#fff">Catalogue for ${esc(title(BK.party.party))} (PDF)</button>`}
  <div class="sub">${DL?'Scan the QR tag on the sample, or tap a fit and choose a design':'Step 2 of 2 · tap a style, enter quantity by shade and size'}</div>
  <button class="btn" data-bk="scan" style="width:100%;min-height:56px;font-size:17px">📷  Scan sample tag</button>
@@ -1415,7 +1415,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){if(k==='shopview')bindShopView();if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
+function bindExpoTags(k){if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
  V.querySelectorAll('[data-extc]').forEach(c=>c.onchange=()=>{if(c.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];go('expotags');});
  {const a=g('extAll');if(a)a.onchange=()=>{V.querySelectorAll('[data-extc]').forEach(c=>{if(a.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];});const y=window.scrollY;go('expotags');window.scrollTo(0,y);};}
