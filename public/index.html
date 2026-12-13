@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=100;
+const APP_V=101;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -429,7 +429,8 @@ function barsSVG(data,{h=150,fmt=inr,hi=-1,color='var(--accent)'}={}){
   [0.5,1].forEach(f=>{const y=h-20-(h-44)*f;g+=`<line x1="${pad}" x2="${w-pad}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3"/>`;});
   data.forEach((d,i)=>{const bh=(h-44)*Math.max(d[1],0)/max,x=pad+i*bw+bw*.18,y=h-20-bh;g+=`<rect x="${x}" y="${y}" width="${bw*.64}" height="${bh}" rx="3" fill="${i===hi?'var(--khaki)':color}"/><text x="${x+bw*.32}" y="${h-5}" text-anchor="middle">${d[0]}</text><text class="lbl" x="${x+bw*.32}" y="${y-5}" text-anchor="middle">${fmt(d[1])}</text>`;});
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img">${g}</svg>`;}
-function go(k){try{history.replaceState(null,'','#'+k);}catch(e){}nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));
+let CURV=null,IN_BOOT=true;
+function go(k,fromPop){try{if(!fromPop&&CURV&&k!==CURV&&!IN_BOOT)history.pushState({tp:'v',k},'','#'+k);else history.replaceState({tp:'v',k},'','#'+k);}catch(e){}CURV=k;nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));
  /* same fabric-order step re-drawn (after a tap or a typed value): stay where the user was instead of jumping to the top */
  const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
  V.innerHTML=VIEWS[k]();V.dataset.sig=fsig();
@@ -3562,6 +3563,20 @@ if(/^x=/.test(start)&&tabs.some(t=>t[0]==='book')){const it=exParse(start);if(it
 else if((start==='expo'&&tabs.some(t=>t[0]==='book'))||(start==='expotags'&&['owner','office'].includes(OPTS.role))||(start==='fitsets'&&OPTS.role==='owner')||(start==='ptargets'&&['owner','office'].includes(OPTS.role))||(start==='exhibits'&&['owner','office'].includes(OPTS.role)))go(start);
 else if((IS_DEALER&&['rpay','rbills','rtips','rnew'].includes(start))||(['owner','office','accounts'].includes(OPTS.role)&&['complaints','retailers'].includes(start)))go(start);
 else go(tabs.some(t=>t[0]===start)||(start==='fabric'&&FB_TEAM)?start:tabs[0][0]);
+ /* phone Back button: go to the previous screen instead of closing the app */
+ IN_BOOT=false;try{const k0=CURV||tabs[0][0];history.replaceState({tp:'root'},'','#'+k0);history.pushState({tp:'v',k:k0},'','#'+k0);}catch(e){}
+ let EXIT_AT=0;
+ window.addEventListener('popstate',e=>{const st=e.state||{};
+  const bg=document.getElementById('sheetBg');if(bg&&bg.classList.contains('open')){closeSheet();try{history.pushState({tp:'v',k:CURV},'','#'+CURV);}catch(x){}return;}
+  if(document.querySelector('body > div[style*="z-index"] > img')&&st.photo)return;
+  if(st.tp==='v'&&st.k){if(st.k!==CURV&&VIEWS[st.k])go(st.k,true);return;}
+  if(st.photo)return;
+  /* reached the first entry */
+  const home=tabs[0][0];
+  if(CURV!==home){go(home,true);try{history.pushState({tp:'v',k:home},'','#'+home);}catch(x){}return;}
+  if(Date.now()-EXIT_AT<2500){history.back();return;}
+  EXIT_AT=Date.now();try{history.pushState({tp:'v',k:home},'','#'+home);}catch(x){}
+  const t=document.createElement('div');t.textContent='Press back again to close the app';t.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#16233a;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:9999';document.body.appendChild(t);setTimeout(()=>t.remove(),2200);});
  /* exhibition days: owner/office open straight on Tools */
  if(['owner','office'].includes(OPTS.role)&&(!start||start==='home')){(async()=>{if(EXH.list===null)await exLoadExh();if((EXH.list||[]).some(x=>x.on)&&(!location.hash||location.hash==='#home'))go('tools');})();}
 
