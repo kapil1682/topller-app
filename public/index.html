@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=101;
+const APP_V=102;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -656,8 +656,10 @@ let HIDDEN=new Set();const canHide=['owner','office'].includes(OPTS.role);
 (async()=>{const {data}=await SB.from('booking_hidden').select('style');if(data){HIDDEN=new Set(data.map(r=>String(r.style)));if(document.querySelector('[data-k="book"][aria-current="page"]'))go('book');}})();
 const BK={party:null,pq:'',sq:'',lines:{},remarks:'',done:null,mode:'all',fit:null,msg:''};
 const lineKey=(st,sh,sz)=>st.key+'|'+sh+'|'+sz;
+function bkEditWrap(h){if(!BK.editing)return h;return `<div class="card" style="border-left:4px solid var(--warn)"><div class="t">✏️ Editing order ${esc(BK.editing.no)}</div><div class="s">Change quantities, add or remove designs, then tap the cart / Review and <b>Save changes</b>. The order number stays the same.</div><button class="btn ghost" id="bkStopEd">Stop editing (no changes)</button></div>`+h.replace(/<button class="btn ghost" data-bk="party"[^>]*>Change<\/button>/,'');}
 function cartTotals(){let pcs=0,val=0;Object.values(BK.lines).forEach(l=>{pcs+=l.qty;val+=l.qty*(l.mrp||0);});return {pcs,val};}
-VIEWS.book=function(){const DL=OPTS.role==='dealer';if(DL&&!BK.party&&PARTIES.length===1)BK.party=PARTIES[0];
+VIEWS.book=function(){return bkEditWrap(bookView0());};
+function bookView0(){const DL=OPTS.role==='dealer';if(DL&&!BK.party&&PARTIES.length===1)BK.party=PARTIES[0];
  if(BK.done){const d=BK.done;if(DL)return `<div class="card" style="border-left:4px solid var(--good)"><h1>Order sent ✓</h1><div class="sub">Order <b>${esc(d.no)}</b> · ${esc(title(d.party))} · ${num(d.pcs)} pcs</div><div class="s">Topller will check and confirm your order. You get a message on your phone when it is confirmed.</div>
   <button class="btn wa" id="bkShare" style="background:#1f8a4c;color:#fff">Save / share order PDF</button>
   <button class="btn" data-bk="new">Order more</button><button class="btn ghost" data-go="orders">See my orders</button></div>`;
@@ -883,12 +885,17 @@ function openReview(){const sh=document.getElementById('sheet');const L=Object.v
  ${innerWidth>=700?reviewTable(L):`<div class="card">${Object.entries(grp).map(([g,ls])=>`<div class="row"><div class="main"><div class="t">${esc(title(g))}</div><div class="s">${ls.map(l=>esc(l.size)+'×'+l.qty).join('  ')}</div></div><div class="r"><b>${ls.reduce((a,l)=>a+l.qty,0)} pcs</b></div></div>`).join('')}</div>`}
  <label class="sub" for="bremarks">Remarks for the office (rate, delivery, transport…)</label><textarea id="bremarks">${esc(BK.remarks)}</textarea>
  <div class="sub" id="berr" style="color:var(--bad)"></div>
- <button class="btn" id="bplace">Place order</button><button class="btn ghost" id="closeS">Back</button>`;
+ <button class="btn" id="bplace">${BK.editing?'Save changes to '+esc(BK.editing.no):'Place order'}</button><button class="btn ghost" id="closeS">Back</button>`;
  document.getElementById('sheetBg').classList.add('open');
  document.getElementById('closeS').onclick=closeSheet;
  sh.querySelectorAll('[data-redit]').forEach(r=>r.onclick=()=>{closeSheet();const s=STYLES[r.dataset.redit];if(s){BK.fit=fitKey(s.fit);go('book');openStyle(r.dataset.redit);}});
  document.getElementById('bremarks').oninput=e=>BK.remarks=e.target.value;
- document.getElementById('bplace').onclick=async e=>{e.target.disabled=true;e.target.textContent='Placing order…';
+ document.getElementById('bplace').onclick=async e=>{e.target.disabled=true;
+  if(BK.editing){e.target.textContent='Saving…';const lines=L.map(l=>({style:l.style,fit:l.fit,shade:l.shade,size:l.size,qty:l.qty,mrp:l.mrp}));
+   const {error}=await SB.rpc('edit_order',{p_order_no:BK.editing.no,p_lines:lines,p_remarks:BK.remarks});
+   if(error){document.getElementById('berr').textContent='Could not save: '+(/edit_order|schema cache|Could not find/i.test(error.message)?'editing is not set up yet.':error.message);e.target.disabled=false;e.target.textContent='Save changes';return;}
+   const no=BK.editing.no;BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;closeSheet();OR.list=null;OR.msg='Order '+no+' updated ✓';setTimeout(loadResv,500);go('orders');return;}
+  e.target.textContent='Placing order…';
   const lines=L.map(l=>({style:l.style,fit:l.fit,shade:l.shade,size:l.size,qty:l.qty,mrp:l.mrp}));
   let {data,error}=await SB.rpc('place_order_checked',{p_party_key:BK.party.party_key,p_remarks:BK.remarks,p_lines:lines});let apprR=null;
   if(error&&/place_order_checked|schema cache|does not exist|Could not find/i.test(error.message)){({data,error}=await SB.rpc('place_order',{p_party_key:BK.party.party_key,p_remarks:BK.remarks,p_lines:lines}));}
@@ -1436,7 +1443,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){svSearchBind();if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
+function bindExpoTags(k){svSearchBind();{const st=document.getElementById('bkStopEd');if(st)st.onclick=()=>{BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;go('orders');};}if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
  V.querySelectorAll('[data-extc]').forEach(c=>c.onchange=()=>{if(c.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];go('expotags');});
  {const a=g('extAll');if(a)a.onchange=()=>{V.querySelectorAll('[data-extc]').forEach(c=>{if(a.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];});const y=window.scrollY;go('expotags');window.scrollTo(0,y);};}
@@ -2286,17 +2293,33 @@ VIEWS.orders=function(){if(OR.list===null){loadOrders();return '<div class="sub"
  const cnt=k=>OR.list.filter(o=>inF(o,k)).length;
  const plan=canManage?pickPlan():{};const nPick=Object.values(plan).filter(p=>p.pickPcs>0).length;
  return `<div><h1>Orders</h1><div class="sub">${canManage?'All orders from agents and sales staff':OPTS.role==='dealer'?'Orders for your shop (by you or our salesman)':'Orders you have booked'}</div></div>
- ${OR.err?`<div class="sub" style="color:var(--bad)">${esc(OR.err)}</div>`:''}
+ ${OR.err?`<div class="sub" style="color:var(--bad)">${esc(OR.err)}</div>`:''}${OR.msg?`<div class="card" style="border-left:4px solid var(--good)"><b>${esc(OR.msg)}</b></div>`:''}
  <div class="seg">${[...((OR.list||[]).some(o=>o.status==='approval')?[['approval','Waiting approval']]:[]),['new','New'],['entered','Entered'],['packing','Packing'],['dispatched','Dispatched'],['booked','Booked'],['all','All']].map(([k,l])=>`<button data-of="${k}" aria-pressed="${k===OR.filter}">${l} (${cnt(k)})</button>`).join('')}</div>
  <div style="display:flex;gap:8px"><button class="btn ghost" data-or="refresh" style="flex:1">Refresh</button>${['owner','office','accounts'].includes(OPTS.role)?`<button class="btn ghost" data-or="csv" style="flex:1">Download sheet</button>`:''}</div>
  ${canManage&&nPick?`<button class="btn" data-or="picks" style="width:100%">Pick slips · ${nPick} open order${nPick>1?'s':''} · ${num(Object.values(plan).reduce((a,p)=>a+p.pickPcs,0))} pcs in stock</button>`:''}
  ${canManage&&OR.list.some(o=>o.event)?`<button class="btn" data-or="expo" style="width:100%;background:#6b4fa0;color:#fff">Exhibition bookings summary</button>`:''}
  <div class="card">${L.map(o=>`<div class="row click" data-oid="${o.id}" tabindex="0"><div class="main"><div class="t">${esc(o.order_no||'')} · ${esc(title(o.party))}${o.event?` <span class="pill p-acc" style="font-size:11px">${esc(o.event)}</span>`:''}${String(o.party_key||'').startsWith('NEW-')?' <span class="pill p-warn" style="font-size:11px">New shop</span>':''}</div><div class="s">${esc(title(o.city||''))} · by ${esc(o.created_by_name||'')}${o.salesman&&String(o.salesman).toUpperCase()!==String(o.created_by_name||'').toUpperCase()?' for <b>'+esc(title(o.salesman))+'</b>':''} · ${new Date(o.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div><div class="r"><b>${num(o.total_pcs)} pcs</b><span class="pill ${ST[o.status][1]}">${ST[o.status][0]}</span>${plan[o.id]?`<span class="s" style="font-size:12px;color:${plan[o.id].shortPcs?'var(--warn)':'var(--good)'}">${plan[o.id].shortPcs?'in stock '+num(plan[o.id].pickPcs):'all in stock'}</span>`:''}</div></div>`).join('')||'<div class="sub">No orders here.</div>'}</div>`;};
+function ordCanEdit(o){return ['new','approval'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
+function ordEdit(o){const P=PARTIES.find(p=>p.party_key===o.party_key)||{party_key:o.party_key,party:o.party,city:o.city,state:o.state};
+ BK.party=P;BK.lines={};(o.order_lines||[]).forEach(l=>{const up=x=>String(x||'').toUpperCase();const s=STYLES[l.style+'|'+l.fit]||STYLE_LIST.find(x=>up(x.style)===up(l.style)&&up(x.fit)===up(l.fit))||{key:l.style+'|'+l.fit,style:l.style,fit:l.fit,mrp:l.mrp};
+  const k=lineKey(s,l.shade,l.size);const x=BK.lines[k]||(BK.lines[k]={skey:s.key,style:l.style,fit:l.fit,shade:l.shade,size:l.size,mrp:l.mrp!=null?+l.mrp:s.mrp,qty:0});x.qty+=+l.qty||0;});
+ BK.remarks=o.remarks||'';BK.editing={no:o.order_no};BK.done=null;OR.msg='';closeSheet();go('book');}
+function ordClub(o){const sh=document.getElementById('sheet');const others=OR.list.filter(x=>x.id!==o.id&&x.party_key===o.party_key&&ordCanEdit(x));
+ sh.innerHTML=`<h2>Club with ${esc(o.order_no)}</h2><div class="sub">${esc(title(o.party))} · choose the order to add into ${esc(o.order_no)}. That order will be cancelled as "Clubbed into ${esc(o.order_no)}".</div>
+ <div class="card">${others.map(x=>`<div class="row click" data-club="${esc(x.order_no)}"><div class="main"><div class="t">${esc(x.order_no)} · ${num(x.total_pcs)} pcs</div><div class="s">${new Date(x.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})} · by ${esc(x.created_by_name||'')}</div></div><div class="r">›</div></div>`).join('')}</div>
+ <div class="sub" id="clubErr" style="color:var(--bad)"></div><button class="btn ghost" id="closeS">Back</button>`;
+ document.getElementById('closeS').onclick=closeSheet;
+ sh.querySelectorAll('[data-club]').forEach(r=>r.onclick=async()=>{const f=r.dataset.club;if(!confirm('Add '+f+' into '+o.order_no+' and cancel '+f+'?'))return;
+  const {data,error}=await SB.rpc('club_orders',{p_keep:o.order_no,p_from:f});
+  if(error){document.getElementById('clubErr').textContent=/club_orders|schema cache|Could not find/i.test(error.message)?'Clubbing is not set up yet.':error.message;return;}
+  closeSheet();OR.list=null;OR.msg=o.order_no+' now has '+num(data&&data.pcs||0)+' pcs ('+f+' clubbed into it) ✓';setTimeout(loadResv,500);go('orders');});}
 function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=document.getElementById('sheet');
  const grp={};(o.order_lines||[]).forEach(l=>{const k=l.style+' '+(l.fit||'')+' · '+(l.shade||'');(grp[k]=grp[k]||[]).push(l);});
  sh.innerHTML=`<h2>${esc(o.order_no)} <small>${ST[o.status][0]}</small></h2><div class="sub">${esc(title(o.party))}, ${esc(title(o.city||''))} · booked by ${esc(o.created_by_name||'')}${o.salesman?' · salesman <b>'+esc(title(o.salesman))+'</b>':''}${o.agent?' · agent <b>'+esc(title(o.agent))+'</b>':''}</div>
  <div class="card">${Object.entries(grp).map(([g,ls])=>`<div class="row"><div class="main"><div class="t">${esc(title(g))}</div><div class="s">${ls.sort((a,b)=>SZORD(a.size)-SZORD(b.size)).map(l=>esc(l.size)+'×'+l.qty).join('  ')}</div></div><div class="r"><b>${ls.reduce((a,l)=>a+l.qty,0)} pcs</b></div></div>`).join('')}</div>
  <div class="sub">Total ${num(o.total_pcs)} pcs · ${inr(o.total_mrp)} at MRP${o.remarks?' · Remarks: '+esc(o.remarks):''}</div>
+ ${o.edit_log?`<div class="sub" style="font-size:12px;white-space:pre-line;background:#f3f5f8;border-radius:8px;padding:6px 8px">✏️ ${esc(o.edit_log)}</div>`:''}
+ ${ordCanEdit(o)?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="oEdit">✏️ Edit order</button>${OR.list.some(x=>x.id!==o.id&&x.party_key===o.party_key&&ordCanEdit(x))?'<button class="btn ghost" id="oClub">🔗 Club with another order</button>':''}</div>`:''}
  ${o.pratham_order_no?`<div class="card"><h2>From Pratham</h2>
   ${[['Entered','Pratham order '+esc(o.pratham_order_no),'on '+dmy(o.pratham_order_dt),true],
      ['Packing',(o.packed_pcs||0)+' of '+o.total_pcs+' pcs packed',o.last_pack_no?'packing slip '+esc(o.last_pack_no)+' on '+dmy(o.last_pack_dt):'not packed yet',(o.packed_pcs||0)>0],
@@ -2316,6 +2339,7 @@ function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=
  document.getElementById('oShare').onclick=e=>shareOrderForm(orderObj(o),e.target);
  orderProgress(o);
  {const pb=document.getElementById('oPick');if(pb)pb.onclick=e=>{const pl=pickPlan()[o.id];sharePdf(async()=>pdfFromPngs(await pickSlipPngs(o,pl)),`Topller-pick-${o.order_no}.pdf`,`*Pick slip ${o.order_no}* · ${title(o.party)} · ${pl.pickPcs} pcs to pick`+(pl.shortPcs?` · ${pl.shortPcs} pcs not in stock`:''),e.target);};}
+ {const eb=document.getElementById('oEdit');if(eb)eb.onclick=()=>ordEdit(o);const cb=document.getElementById('oClub');if(cb)cb.onclick=()=>ordClub(o);}
  sh.querySelectorAll('[data-ost]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await SB.from('orders').update({status:b.dataset.ost,updated_at:new Date().toISOString()}).eq('id',o.id);
   if(error){document.getElementById('oerr').textContent=error.message;b.disabled=false;return;}o.status=b.dataset.ost;closeSheet();go('orders');});}
 function downloadOrdersCsv(){const L=OR.list.filter(o=>OR.filter==='all'||o.status===OR.filter);const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
