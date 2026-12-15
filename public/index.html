@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=105;
+const APP_V=106;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -235,7 +235,7 @@ $('login').onsubmit=async e=>{e.preventDefault();$('lmsg').textContent='';
    if(a!==b){$('lmsg').textContent='The two new passwords do not match.';return;}
    if(a===$('pwd').value){$('lmsg').textContent='The new password must be different from the current one.';return;}}
   $('lbtn').disabled=true;$('lbtn').textContent=CHG?'Changing password…':'Logging in…';
-  const {error}=await sb.auth.signInWithPassword({email:id+'@'+USER_DOMAIN,password:$('pwd').value});
+  const pw0=$('pwd').value.trim();const {error}=await sb.auth.signInWithPassword({email:id+'@'+USER_DOMAIN,password:/^\d{4}$/.test(pw0)?'tpPIN-'+pw0:$('pwd').value});
   if(error){showLogin((/^\d{10}$/.test(id)?'Mobile number or PIN':'User ID or '+(CHG?'current ':'')+'password')+' is wrong. Please try again.');if(CHG){$('lbtn').textContent='Change password & log in';}return;}
   if(CHG){const r=await sb.auth.updateUser({password:$('npw1').value});
    if(r.error){await sb.auth.signOut();showLogin('Password not changed: '+r.error.message);$('lbtn').textContent='Change password & log in';return;}
@@ -1443,7 +1443,9 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){svSearchBind();if(k==='agsum')bindAgsum();{const st=document.getElementById('bkStopEd');if(st)st.onclick=()=>{BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;go('orders');};}if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
+function bindExpoTags(k){svSearchBind();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
+  (OR.list||[]).filter(o=>o.status!=='cancelled').forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.order_no,new Date(o.created_at).toLocaleDateString('en-IN'),title(o.status||''),l.style,title(l.fit||''),title(l.shade||''),l.size,l.qty,l.mrp,(+l.qty||0)*(+l.mrp||0)])));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='My-Topller-orders.csv';a.click();};}if(k==='agsum')bindAgsum();{const st=document.getElementById('bkStopEd');if(st)st.onclick=()=>{BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;go('orders');};}if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
  V.querySelectorAll('[data-extc]').forEach(c=>c.onchange=()=>{if(c.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];go('expotags');});
  {const a=g('extAll');if(a)a.onchange=()=>{V.querySelectorAll('[data-extc]').forEach(c=>{if(a.checked)EXT.pick[c.dataset.extc]=1;else delete EXT.pick[c.dataset.extc];});const y=window.scrollY;go('expotags');window.scrollTo(0,y);};}
@@ -2295,7 +2297,7 @@ VIEWS.orders=function(){if(OR.list===null){loadOrders();return '<div class="sub"
  return `<div><h1>Orders</h1><div class="sub">${canManage?'All orders from agents and sales staff':OPTS.role==='dealer'?'Orders for your shop (by you or our salesman)':'Orders you have booked'}</div></div>
  ${OR.err?`<div class="sub" style="color:var(--bad)">${esc(OR.err)}</div>`:''}${OR.msg?`<div class="card" style="border-left:4px solid var(--good)"><b>${esc(OR.msg)}</b></div>`:''}
  <div class="seg">${[...((OR.list||[]).some(o=>o.status==='approval')?[['approval','Waiting approval']]:[]),['new','New'],['entered','Entered'],['packing','Packing'],['dispatched','Dispatched'],['booked','Booked'],['all','All']].map(([k,l])=>`<button data-of="${k}" aria-pressed="${k===OR.filter}">${l} (${cnt(k)})</button>`).join('')}</div>
- <div style="display:flex;gap:8px"><button class="btn ghost" data-or="refresh" style="flex:1">Refresh</button>${['owner','office','accounts'].includes(OPTS.role)?`<button class="btn ghost" data-or="csv" style="flex:1">Download sheet</button>`:''}</div>
+ <div style="display:flex;gap:8px"><button class="btn ghost" data-or="refresh" style="flex:1">Refresh</button>${['owner','office','accounts'].includes(OPTS.role)?`<button class="btn ghost" data-or="csv" style="flex:1">Download sheet</button>`:''}${OPTS.role==='dealer'&&OR.list.length?`<button class="btn ghost" id="dlOrdXl" style="flex:1">⬇ My orders in Excel</button>`:''}</div>
  ${canManage&&nPick?`<button class="btn" data-or="picks" style="width:100%">Pick slips · ${nPick} open order${nPick>1?'s':''} · ${num(Object.values(plan).reduce((a,p)=>a+p.pickPcs,0))} pcs in stock</button>`:''}
  ${canManage&&OR.list.some(o=>o.event)?`<button class="btn" data-or="expo" style="width:100%;background:#6b4fa0;color:#fff">Exhibition bookings summary</button>`:''}
  ${OPTS.role!=='dealer'&&OR.list.length?`<button class="btn" data-go="agsum" style="width:100%;background:#2e7d4f;color:#fff">📋 Agent-wise summary (MRP & WSP)</button>`:''}
@@ -3561,7 +3563,7 @@ complaints(){if(RT.cmp===null){rtLoadCmp();return '<div class="sub">Loading…</
 retailers(){if(RT.lst===null){rtLoadLogins();return '<div class="sub">Loading…</div>';}const L=RT.lst;const used=L.filter(x=>x.last).length;const q=(RT.lq||'').toUpperCase();
  const F=L.filter(x=>!q||(String(x.name)+' '+x.mobile).toUpperCase().includes(q)).slice(0,150);
  return `${head('Shop logins (Topller 2.0)',`${num(L.length)} shops have a login · ${num(used)} have used the app`)}
- <div class="card"><div class="sub" style="padding:8px 14px">Each shop logs in with its mobile number from Pratham. First password = the same mobile number; then the shop sets its own 6-digit PIN. A PIN reset is done at the next PC sync (10:45, or press RunNow).</div></div>
+ <div class="card"><div class="sub" style="padding:8px 14px">Each shop logs in with its mobile number from Pratham. First password = the same mobile number; then the shop sets its own 4-digit PIN. A PIN reset is done at the next PC sync (10:45, or press RunNow).</div></div>
  <input type="search" id="rlq" placeholder="Search shop or mobile" value="${esc(RT.lq||'')}">
  <div class="card">${F.map(x=>`<div class="row"><div class="main"><div class="t">${esc(title(x.name))}</div><div class="s">${esc(x.mobile)} · ${x.last?'last used '+dmy(String(x.last).slice(0,10)):'not used yet'} · ${x.pin?'PIN set':'no PIN yet'}${x.active?'':' · <b>inactive</b>'}</div></div><div class="r">${x.reset?'<span class="pill p-warn">Reset asked</span>':`<button class="btn ghost" data-rreset="${esc(x.mobile)}" style="margin:0;padding:6px 10px;min-height:0;font-size:13px">Reset PIN</button>`}</div></div>`).join('')||'<div class="sub">No shop logins yet. They are made by the PC sync from the mobile numbers in Pratham.</div>'}</div>`;}
 });
@@ -3577,17 +3579,17 @@ async function rtLoadCmp(){if(RT.cmpBusy)return;RT.cmpBusy=true;try{const {data,
 async function rtLoadLogins(){try{const {data,error}=await SB.rpc('retailer_logins');if(error)throw error;RT.lst=data||[];}catch(e){RT.lst=[];}if(location.hash==='#retailers')go('retailers');}
 async function rtOpenFile(bucket,path,btn){const w=window.open('','_blank');try{if(btn){btn.disabled=true;}const {data,error}=await SB.storage.from(bucket).createSignedUrl(path,3600);if(error)throw error;if(w)w.location=data.signedUrl;else location.href=data.signedUrl;}
  catch(e){if(w)w.close();alert('Could not open the file: '+(e.message||e));}finally{if(btn)btn.disabled=false;}}
-function rtPinSheet(first){const sh=document.getElementById('sheet');const inp=id=>`<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" style="width:100%;box-sizing:border-box;min-height:52px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:22px var(--body);letter-spacing:8px;text-align:center">`;
- sh.innerHTML=`<h2>${first?'Welcome to Topller 2.0 🙏':'Change my PIN'}</h2><div class="sub">${first?'Make your own 6-digit PIN. Next time, log in with your mobile number and this PIN.':'Type a new 6-digit PIN.'}</div>
- <label class="sub" for="pn1">New PIN (6 numbers)</label>${inp('pn1')}<label class="sub" for="pn2">Type the PIN again</label>${inp('pn2')}
+function rtPinSheet(first){const sh=document.getElementById('sheet');const inp=id=>`<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" style="width:100%;box-sizing:border-box;min-height:52px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:22px var(--body);letter-spacing:8px;text-align:center">`;
+ sh.innerHTML=`<h2>${first?'Welcome to Topller 2.0 🙏':'Change my PIN'}</h2><div class="sub">${first?'Make your own 4-digit PIN. Next time, log in with your mobile number and this PIN.':'Type a new 4-digit PIN.'}</div>
+ <label class="sub" for="pn1">New PIN (4 numbers)</label>${inp('pn1')}<label class="sub" for="pn2">Type the PIN again</label>${inp('pn2')}
  <div class="sub" id="pnMsg" style="color:var(--bad)"></div><button class="btn" id="pnSave" style="width:100%;min-height:52px;font-size:17px">Save my PIN</button>${first?'':'<button class="btn ghost" id="closeS">Cancel</button>'}`;
  document.getElementById('sheetBg').classList.add('open');if(!first)document.getElementById('closeS').onclick=closeSheet;
  const mob=String(OPTS.uidName||'').replace(/\D/g,'');
  document.getElementById('pnSave').onclick=async()=>{const a=document.getElementById('pn1').value.trim(),b=document.getElementById('pn2').value.trim(),m=document.getElementById('pnMsg');
-  if(!/^\d{6}$/.test(a)){m.textContent='The PIN must be exactly 6 numbers.';return;}if(a!==b){m.textContent='The two PINs are not the same. Type again.';return;}
-  if(/^(\d)\1{5}$/.test(a)||['123456','654321','012345','123123'].includes(a)||mob.includes(a)){m.textContent='This PIN is too easy to guess. Choose another.';return;}
+  if(!/^\d{4}$/.test(a)){m.textContent='The PIN must be exactly 4 numbers.';return;}if(a!==b){m.textContent='The two PINs are not the same. Type again.';return;}
+  if(/^(\d)\1{3}$/.test(a)||['1234','4321','0123','1212','2580','0000'].includes(a)||mob.slice(-4)===a||mob.slice(0,4)===a){m.textContent='This PIN is too easy to guess. Choose another.';return;}
   const bt=document.getElementById('pnSave');bt.disabled=true;bt.textContent='Saving…';
-  const {error}=await SB.auth.updateUser({password:a});
+  const {error}=await SB.auth.updateUser({password:'tpPIN-'+a});
   if(error){bt.disabled=false;bt.textContent='Save my PIN';m.textContent=/different from the old/i.test(error.message)?'Choose a PIN different from the old one.':error.message;return;}
   try{await SB.rpc('pin_done');}catch(e){}
   sh.innerHTML='<h2>PIN saved ✓</h2><div class="sub">Next time: mobile number + this PIN.</div><button class="btn" id="closeS" style="width:100%">OK</button>';document.getElementById('closeS').onclick=()=>{closeSheet();if(first&&PUSH.state==='off')setTimeout(()=>pushSheet(true),200);};};}
