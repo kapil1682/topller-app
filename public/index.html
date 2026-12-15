@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=106;
+const APP_V=107;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -340,7 +340,7 @@ async function boot(){
     }
   }catch(e){showLogin('Could not load data. Check your internet and try again.');return;}
   showApp();
-  startDash(RAW,{role:prof.role,name:prof.full_name,agentName:prof.agent_name||'',tabs,states:prof.states||[],agents:prof.agents||[],uid:session.user.id,uidName:prof.user_id,parties,sb,fabTeam,mustPin:!!prof.must_set_pin});
+  startDash(RAW,{role:prof.role,name:prof.full_name,agentName:prof.agent_name||'',tabs,states:prof.states||[],agents:prof.agents||[],uid:session.user.id,uidName:prof.user_id,parties,sb,fabTeam,mustPin:!!prof.must_set_pin,isStaff:!!prof.is_staff});
 }
 function startDash(RAW,OPTS){
 
@@ -444,7 +444,7 @@ function waLink(p){const m=String(p.mobile||'').replace(/\D/g,'').slice(-10);if(
 const VIEWS={
 myhome(){const cols=['var(--good)','#5f9e78','var(--warn)','#d0703a','var(--bad)','#7a1f1f'];const posTot=aging.reduce((a,b)=>a+b[1],0)||1;
  const top10=parties.filter(p=>p.od90>0).sort((a,b)=>b.od90-a.od90).slice(0,6);
- return `<div><h1>Namaste, ${esc(OPTS.name.split(' ')[0])} ji</h1><div class="sub">${[OPTS.states&&OPTS.states.length?'States: '+esc(OPTS.states.map(title).join(', ')):'',OPTS.agents&&OPTS.agents.length?'Agents: '+esc(OPTS.agents.map(title).join(', ')):''].filter(Boolean).join(' · ')||'Your parties and money due.'}</div></div>
+ return `<div><h1>Namaste, ${esc(OPTS.name.split(' ')[0])} ji</h1><div class="sub">${[OPTS.states&&OPTS.states.length?'States: '+esc(OPTS.states.map(title).join(', ')):'',OPTS.agents&&OPTS.agents.length?'Agents: '+esc(OPTS.agents.map(title).join(', ')):'',OPTS.isStaff?'<span class="pill p-blue">Staff of '+esc(title(OPTS.agentName))+'</span>':''].filter(Boolean).join(' · ')||'Your parties and money due.'}</div></div>
  <div class="tiles"><button class="tile" data-tile="all"><span class="k">My parties with dues</span><span class="v">${parties.filter(p=>p.bal>1).length}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="all"><span class="k">Outstanding</span><span class="v">${inr(outTotal)}</span><span class="go">See all dues ›</span></button>
  <button class="tile alert" data-tile="90"><span class="k">Over 90 days</span><span class="v">${inr(od90)}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="365"><span class="k">Over 1 year</span><span class="v">${inr(od365)}</span><span class="go">See parties ›</span></button></div>
  <div id="myTarget"></div><button class="btn ghost" data-go="promises">Payment promises ›</button><button class="btn ghost" data-go="extrack">🎯 Exhibition target tracker ›</button>
@@ -1443,7 +1443,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){svSearchBind();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
+function bindExpoTags(k){svSearchBind();if(k==='staff')bindStaff();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
   (OR.list||[]).filter(o=>o.status!=='cancelled').forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.order_no,new Date(o.created_at).toLocaleDateString('en-IN'),title(o.status||''),l.style,title(l.fit||''),title(l.shade||''),l.size,l.qty,l.mrp,(+l.qty||0)*(+l.mrp||0)])));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='My-Topller-orders.csv';a.click();};}if(k==='agsum')bindAgsum();{const st=document.getElementById('bkStopEd');if(st)st.onclick=()=>{BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;go('orders');};}if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
@@ -2347,6 +2347,30 @@ function bindAgsum(){const g=x=>document.getElementById(x);
   agsGroups().forEach(gg=>{gg.list.forEach(p=>rows.push([title(gg.agent),p.party,p.city,p.newShop?'yes':'',p.n,p.nos.join(' '),p.pcs,Math.round(p.mrp),wsp(p.mrp)]));rows.push(['Total '+title(gg.agent),'','','',gg.n,'',gg.pcs,Math.round(gg.mrp),wsp(gg.mrp)]);T.n+=gg.n;T.pcs+=gg.pcs;T.mrp+=gg.mrp;});
   rows.push(['GRAND TOTAL','','','',T.n,'',T.pcs,Math.round(T.mrp),wsp(T.mrp)]);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='Topller-agent-wise-orders-'+(AGS.day==='*'?'all-days':AGS.day)+'.csv';a.click();};}}
+
+/* ---------- AGENT STAFF LOGINS (owner/office): add, switch off, reset PIN ---------- */
+const STF={list:null,err:'',msg:''};
+async function stfLoad(){try{const {data,error}=await SB.rpc('staff_list');if(error)throw error;STF.list=data||[];STF.err='';}catch(e){STF.list=[];STF.err=/staff_list|schema cache|Could not find/i.test(e.message||'')?'Staff logins are not set up yet.':(e.message||String(e));}if(location.hash==='#staff')go('staff');}
+VIEWS.staff=function(){if(!['owner','office'].includes(OPTS.role))return '<div class="sub">Only owner and office can manage staff logins.</div>';if(STF.list===null){stfLoad();return '<div class="sub">Loading…</div>';}
+ const ags=[...new Set(PARTIES.map(p=>String(p.agent||'').trim()).filter(a=>a&&!/^direct$/i.test(a)))].sort();
+ return `<button class="btn ghost" onclick="history.back()" style="align-self:flex-start;padding:7px 12px">‹ Back</button>
+ <div><h1>👥 Agent staff logins</h1><div class="sub">Staff see everything of their agent (parties, dues, booking, orders, dispatch) except the agent's sales, target and commission. Login: mobile number, first password = same mobile number, then their own 4-digit PIN. Logins are made at the next PC sync (10:45 or RunNow).</div></div>
+ ${STF.err?`<div class="sub" style="color:var(--bad)">${esc(STF.err)}</div>`:''}${STF.msg?`<div class="card" style="border-left:4px solid var(--good)"><b>${esc(STF.msg)}</b></div>`:''}
+ <div class="card"><div class="t">Add a staff member</div>
+  <label class="sub">Name<input id="stN" autocomplete="off"></label><label class="sub">Mobile number<input id="stM" inputmode="tel" autocomplete="off"></label>
+  <label class="sub">Staff of agent<select id="stA"><option value="">Choose agent…</option>${ags.map(a=>`<option>${esc(a)}</option>`).join('')}</select></label>
+  <div class="sub" id="stErr" style="color:var(--bad)"></div><button class="btn" id="stAdd">Add staff login</button></div>
+ <div class="card"><h2>Staff (${STF.list.length})</h2>${STF.list.map(x=>`<div class="row"><div class="main"><div class="t">${esc(x.name)} ${x.active?'':'<span class="pill p-bad">Switched off</span>'}</div>
+  <div class="s">${esc(x.mobile)} · staff of ${esc(title(x.agent))} · ${!x.login?'login made at next PC sync':x.pin?'own PIN set':'first login: mobile number'}${x.last?' · last used '+new Date(x.last).toLocaleDateString('en-IN',{day:'2-digit',month:'short'}):''}${x.reset?' · PIN reset at next sync':''}</div></div>
+  <div class="r" style="display:flex;flex-direction:column;gap:4px">${x.login&&x.active?`<button class="btn ghost" data-stpin="${esc(x.mobile)}" style="padding:5px 9px;min-height:32px">Reset PIN</button>`:''}<button class="btn ghost" data-stoff="${esc(x.mobile)}" data-on="${x.active?0:1}" style="padding:5px 9px;min-height:32px">${x.active?'Switch off':'Switch on'}</button></div></div>`).join('')||'<div class="sub">No staff yet.</div>'}</div>`;};
+function bindStaff(){const g=x=>document.getElementById(x);
+ {const b=g('stAdd');if(b)b.onclick=async()=>{const n=g('stN').value.trim(),m=g('stM').value.replace(/\D/g,'').slice(-10),a=g('stA').value,e=g('stErr');
+  if(!n||!a||!/^[6-9]\d{9}$/.test(m)){e.textContent='Write the name, a 10-digit mobile number and choose the agent.';return;}
+  b.disabled=true;const {error}=await SB.rpc('staff_save',{p_mobile:m,p_name:n,p_agent:a,p_active:true});b.disabled=false;
+  if(error){e.textContent=error.message;return;}STF.msg=n+' added. Login is made at the next PC sync. First login: '+m+' / '+m+', then own 4-digit PIN.';STF.list=null;go('staff');};}
+ V.querySelectorAll('[data-stpin]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await SB.rpc('staff_reset_pin',{p_mobile:b.dataset.stpin});STF.msg=error?error.message:'PIN reset asked. At the next PC sync they log in with their mobile number again.';STF.list=null;go('staff');});
+ V.querySelectorAll('[data-stoff]').forEach(b=>b.onclick=async()=>{const x=(STF.list||[]).find(y=>y.mobile===b.dataset.stoff);if(!x)return;b.disabled=true;
+  const {error}=await SB.rpc('staff_save',{p_mobile:x.mobile,p_name:x.name,p_agent:x.agent,p_active:b.dataset.on==='1'});STF.msg=error?error.message:(x.name+(b.dataset.on==='1'?' switched on':' switched off')+'.');STF.list=null;go('staff');});}
 function ordCanEdit(o){return ['new','approval'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
 function ordEdit(o){const P=PARTIES.find(p=>p.party_key===o.party_key)||{party_key:o.party_key,party:o.party,city:o.city,state:o.state};
  BK.party=P;BK.lines={};(o.order_lines||[]).forEach(l=>{const up=x=>String(x||'').toUpperCase();const s=STYLES[l.style+'|'+l.fit]||STYLE_LIST.find(x=>up(x.style)===up(l.style)&&up(x.fit)===up(l.fit))||{key:l.style+'|'+l.fit,style:l.style,fit:l.fit,mrp:l.mrp};
@@ -2684,6 +2708,7 @@ const TOOL_LIST=[
  ['budget','Expense budget','Spend vs budget',['owner','accounts']],
  ['complaints','Complaints','Problems sent by shops',['owner','office','accounts']],
  ['retailers','Shop logins','Topller 2.0 app for shops',['owner','office','accounts']],
+ ['staff','Agent staff logins','Logins for agents\' staff',['owner','office']],
  ['tset','Settings','Approval rule, costs, commission',['owner','accounts']]];
 Object.assign(VIEWS,{
 tools(){if(APPR===null)loadAppr().then(()=>{if(location.hash==='#tools')go('tools');});
@@ -2907,7 +2932,7 @@ function openPromiseForm(){const sh=document.getElementById('sheet');const L=par
  document.getElementById('pmS').onclick=async e=>{const pk=document.getElementById('pmP').value,amt=+document.getElementById('pmA').value,d=document.getElementById('pmD').value;if(!(amt>0)||!d){document.getElementById('pmE').textContent='Enter amount and date.';return;}
   e.target.disabled=true;const p=PBYK[pk]||{};const r=await SB.from('payment_promises').insert({party_key:pk,party:p.name,agent:p.agent,amount:amt,due_dt:d,note:document.getElementById('pmN').value||null,created_by_name:OPTS.name});
   if(r.error){document.getElementById('pmE').textContent='Not saved: '+r.error.message+' (run 24_owner_tools.sql)';e.target.disabled=false;return;}closeSheet();PROM=null;go('promises');};}
-async function myProgressCard(){if(OPTS.role!=='agent'||!OPTS.agentName)return;try{const {data}=await SB.from('app_settings').select('value').eq('key','progress:'+normA(OPTS.agentName)).maybeSingle();const v=data&&data.value;if(!v||v.ym!==ymNow)return;
+async function myProgressCard(){if(OPTS.role!=='agent'||!OPTS.agentName||OPTS.isStaff)return;try{const {data}=await SB.from('app_settings').select('value').eq('key','progress:'+normA(OPTS.agentName)).maybeSingle();const v=data&&data.value;if(!v||v.ym!==ymNow)return;
  const el=document.getElementById('myTarget');if(!el)return;el.innerHTML=`<div class="card"><div class="t">My ${new Date().toLocaleString('en-IN',{month:'long'})}</div>
  <div class="s">Sales ${inr(v.s)}${v.ts?' of '+inr(v.ts):''}</div><div class="bar"><i style="width:${v.ts?Math.min(100,v.s/v.ts*100):0}%;background:var(--good)"></i></div>
  <div class="s">Collected ${inr(v.c)}${v.tc?' of '+inr(v.tc):''}</div><div class="bar"><i style="width:${v.tc?Math.min(100,v.c/v.tc*100):0}%;background:var(--warn)"></i></div>
@@ -3627,6 +3652,7 @@ async function rtAccount(btn){const S=myShops();let pk=S[0]&&S[0].party_key;
 if(IS_DEALER){document.getElementById('mic').classList.add('hidden');if(PARTIES.length===1&&!BK.party)BK.party=PARTIES[0];
  const cp=document.getElementById('chpw');if(cp){cp.textContent='PIN';cp.onclick=()=>rtPinSheet(false);}
  if(OPTS.mustPin)setTimeout(()=>rtPinSheet(true),300);rtLoadCmp();}
+if(OPTS.isStaff){const cp=document.getElementById('chpw');if(cp){cp.textContent='PIN';cp.onclick=()=>rtPinSheet(false);}if(OPTS.mustPin)setTimeout(()=>rtPinSheet(true),300);}
 if(['owner','office','accounts'].includes(OPTS.role))rtLoadCmp();
 
 document.getElementById('mic').onclick=openVoice;
