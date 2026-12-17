@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=107;
+const APP_V=108;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -2385,6 +2385,24 @@ function ordClub(o){const sh=document.getElementById('sheet');const others=OR.li
   const {data,error}=await SB.rpc('club_orders',{p_keep:o.order_no,p_from:f});
   if(error){document.getElementById('clubErr').textContent=/club_orders|schema cache|Could not find/i.test(error.message)?'Clubbing is not set up yet.':error.message;return;}
   closeSheet();OR.list=null;OR.msg=o.order_no+' now has '+num(data&&data.pcs||0)+' pcs ('+f+' clubbed into it) ✓';setTimeout(loadResv,500);go('orders');});}
+let BCMAP=null;
+function loadScript(u){return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===u))return ok();const sc=document.createElement('script');sc.src=u;sc.onload=()=>ok();sc.onerror=()=>no(new Error('Could not load '+u));document.head.appendChild(sc);});}
+async function ordBarcodeXl(o,btn){const er=document.getElementById('oerr');const say=(t,good)=>{if(er){er.textContent=t;er.style.color=good?'var(--good)':'var(--bad)';}};const bt=btn.textContent;btn.disabled=true;btn.textContent='Making Excel…';
+ try{const up=x=>String(x==null?'':x).trim().toUpperCase();
+  if(!BCMAP){const {data,error}=await SB.from('dashboard_blobs').select('data').eq('key','barcodes').maybeSingle();if(error)throw error;
+   const rows=(data&&data.data&&data.data.rows)||[];if(!rows.length){say('Barcodes are not in the app yet. They come with the next PC sync (10:45, or RunNow on the office PC).');return;}
+   BCMAP={full:{},nofit:{}};rows.forEach(r=>{const[st,ft,sh,sz,bc]=r;BCMAP.full[[up(st),up(ft),up(sh),up(sz)].join('|')]=bc;const k2=[up(st),up(sh),up(sz)].join('|');BCMAP.nofit[k2]=BCMAP.nofit[k2]===undefined?bc:(BCMAP.nofit[k2]===bc?bc:null);});}
+  const qty={},order=[],miss=[];
+  (o.order_lines||[]).forEach(l=>{const q=+l.qty||0;if(!q)return;const bc=BCMAP.full[[up(l.style),up(l.fit),up(l.shade),up(l.size)].join('|')]||BCMAP.nofit[[up(l.style),up(l.shade),up(l.size)].join('|')];
+   if(!bc){miss.push([l.style,l.fit||'',l.shade||'',l.size||'',q]);return;}if(!(bc in qty)){qty[bc]=0;order.push(bc);}qty[bc]+=q;});
+  if(!order.length){say('No barcode found for the designs in this order (they may be new designs not yet in Pratham stock).');return;}
+  await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+  const wb=XLSX.utils.book_new();const A=[['Barcode','Qty']].concat(order.map(b=>[/^\d{1,15}$/.test(b)?+b:b,qty[b]]));
+  const ws=XLSX.utils.aoa_to_sheet(A);ws['!cols']=[{wch:16},{wch:8}];XLSX.utils.book_append_sheet(wb,ws,'Order');
+  if(miss.length){const w2=XLSX.utils.aoa_to_sheet([['Design','Fit','Colour','Size','Qty']].concat(miss));XLSX.utils.book_append_sheet(wb,w2,'No barcode');}
+  XLSX.writeFile(wb,o.order_no+'-barcodes.xlsx');
+  const tot=order.reduce((a,b)=>a+qty[b],0);say('✓ Excel made: '+order.length+' barcodes, '+num(tot)+' pcs.'+(miss.length?' '+miss.length+' line(s) with '+num(miss.reduce((a,m)=>a+m[4],0))+' pcs have no barcode in Pratham – listed on sheet 2 "No barcode".':''),!miss.length);
+ }catch(e){say('Could not make the Excel: '+(e.message||e));}finally{btn.disabled=false;btn.textContent=bt;}}
 function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=document.getElementById('sheet');
  const grp={};(o.order_lines||[]).forEach(l=>{const k=l.style+' '+(l.fit||'')+' · '+(l.shade||'');(grp[k]=grp[k]||[]).push(l);});
  sh.innerHTML=`<h2>${esc(o.order_no)} <small>${ST[o.status][0]}</small></h2><div class="sub">${esc(title(o.party))}, ${esc(title(o.city||''))} · booked by ${esc(o.created_by_name||'')}${o.salesman?' · salesman <b>'+esc(title(o.salesman))+'</b>':''}${o.agent?' · agent <b>'+esc(title(o.agent))+'</b>':''}</div>
@@ -2392,6 +2410,7 @@ function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=
  <div class="sub">Total ${num(o.total_pcs)} pcs · ${inr(o.total_mrp)} at MRP${o.remarks?' · Remarks: '+esc(o.remarks):''}</div>
  ${o.edit_log?`<div class="sub" style="font-size:12px;white-space:pre-line;background:#f3f5f8;border-radius:8px;padding:6px 8px">✏️ ${esc(o.edit_log)}</div>`:''}
  ${ordCanEdit(o)?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="oEdit">✏️ Edit order</button>${OR.list.some(x=>x.id!==o.id&&x.party_key===o.party_key&&ordCanEdit(x))?'<button class="btn ghost" id="oClub">🔗 Club with another order</button>':''}</div>`:''}
+ ${['owner','office','accounts'].includes(OPTS.role)&&(o.order_lines||[]).length?'<button class="btn ghost" id="oBcx" style="width:100%">⬇ Barcode Excel (for Pratham)</button>':''}
  ${o.pratham_order_no?`<div class="card"><h2>From Pratham</h2>
   ${[['Entered','Pratham order '+esc(o.pratham_order_no),'on '+dmy(o.pratham_order_dt),true],
      ['Packing',(o.packed_pcs||0)+' of '+o.total_pcs+' pcs packed',o.last_pack_no?'packing slip '+esc(o.last_pack_no)+' on '+dmy(o.last_pack_dt):'not packed yet',(o.packed_pcs||0)>0],
@@ -2411,6 +2430,7 @@ function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=
  document.getElementById('oShare').onclick=e=>shareOrderForm(orderObj(o),e.target);
  orderProgress(o);
  {const pb=document.getElementById('oPick');if(pb)pb.onclick=e=>{const pl=pickPlan()[o.id];sharePdf(async()=>pdfFromPngs(await pickSlipPngs(o,pl)),`Topller-pick-${o.order_no}.pdf`,`*Pick slip ${o.order_no}* · ${title(o.party)} · ${pl.pickPcs} pcs to pick`+(pl.shortPcs?` · ${pl.shortPcs} pcs not in stock`:''),e.target);};}
+ {const xb=document.getElementById('oBcx');if(xb)xb.onclick=()=>ordBarcodeXl(o,xb);}
  {const eb=document.getElementById('oEdit');if(eb)eb.onclick=()=>ordEdit(o);const cb=document.getElementById('oClub');if(cb)cb.onclick=()=>ordClub(o);}
  sh.querySelectorAll('[data-ost]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await SB.from('orders').update({status:b.dataset.ost,updated_at:new Date().toISOString()}).eq('id',o.id);
   if(error){document.getElementById('oerr').textContent=error.message;b.disabled=false;return;}o.status=b.dataset.ost;closeSheet();go('orders');});}
