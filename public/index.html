@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=109;
+const APP_V=110;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -2401,7 +2401,7 @@ async function ordBarcodeXl(o,btn){const er=document.getElementById('oerr');cons
   if(!order.length){say('No barcode found for the designs in this order (they may be new designs not yet in Pratham stock).');return;}
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   const wb=XLSX.utils.book_new();const A=[['Barcode','Qty']].concat(order.map(b=>[/^\d{1,15}$/.test(b)?+b:b,qty[b]]));
-  const ws=XLSX.utils.aoa_to_sheet(A);ws['!cols']=[{wch:16},{wch:8}];XLSX.utils.book_append_sheet(wb,ws,'Order');
+  const ws=XLSX.utils.aoa_to_sheet(A);ws['!cols']=[{wch:16},{wch:8}];XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
   if(miss.length){const w2=XLSX.utils.aoa_to_sheet([['Design','Fit','Colour','Size','Qty']].concat(miss));XLSX.utils.book_append_sheet(wb,w2,'No barcode');}
   {const fn=o.order_no+'-barcodes.xlsx';const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});const file=new File([buf],fn,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
    let shared=false;if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fn});shared=true;}catch(e){if(e&&e.name==='AbortError')shared=true;}}
