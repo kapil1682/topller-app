@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=110;
+const APP_V=112;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -432,7 +432,7 @@ function barsSVG(data,{h=150,fmt=inr,hi=-1,color='var(--accent)'}={}){
 let CURV=null,IN_BOOT=true;
 function go(k,fromPop){try{if(!fromPop&&CURV&&k!==CURV&&!IN_BOOT)history.pushState({tp:'v',k},'','#'+k);else history.replaceState({tp:'v',k},'','#'+k);}catch(e){}CURV=k;nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));
  /* same fabric-order step re-drawn (after a tap or a typed value): stay where the user was instead of jumping to the top */
- const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
+ const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack','cheques'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
  V.innerHTML=VIEWS[k]();V.dataset.sig=fsig();
  if(keep){V.scrollTop=vs;window.scrollTo(0,ws);}else V.scrollTop=0;bind(k);
  if(keep&&aid){const el=document.getElementById(aid);if(el&&el.focus&&/INPUT|TEXTAREA/.test(el.tagName)){try{el.focus({preventScroll:true});}catch(e){}}}}
@@ -482,7 +482,7 @@ collect(){const ags=agentMode?[]:['All',...[...new Set(parties.filter(p=>p.bal>1
  const cnt=k=>{const L=parties.filter(p=>p.bal>1&&(k==='all'||ageAmt(p,+k)>0));return `${L.length} · ${inr(L.reduce((a,p)=>a+(k==='all'?p.bal:ageAmt(p,+k)),0))}`;};
  const sel=(id,label,opts,val)=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);flex:1 1 140px;min-width:0">${label}<select id="${id}" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:15px var(--body);background:var(--card);color:var(--ink)">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
  setTimeout(loadReplies,0);setTimeout(loadSupLed,0);
- return `<div id="supLed"></div><div id="replies"></div><div><h1>Collections</h1><div class="sub">Choose a filter, then tap a party for its bills, ledger and WhatsApp reminder.</div></div>
+ return `<button class="btn ghost" data-go="cheques" style="width:100%">📷 Cheques · add a cheque, see cleared / bounced</button><div id="supLed"></div><div id="replies"></div><div><h1>Collections</h1><div class="sub">Choose a filter, then tap a party for its bills, ledger and WhatsApp reminder.</div></div>
  <div class="card" style="padding:12px 14px"><h2 style="margin-bottom:8px">Filter</h2>
   <div style="display:flex;flex-wrap:wrap;gap:10px">
    ${sel('fAge','Bill age',[['all','All dues ('+cnt('all')+')'],['90','Over 90 days ('+cnt('90')+')'],['180','Over 6 months ('+cnt('180')+')'],['365','Over 1 year ('+cnt('365')+')']],af)}
@@ -1443,7 +1443,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){svSearchBind();if(k==='staff')bindStaff();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
+function bindExpoTags(k){svSearchBind();if(k==='staff')bindStaff();if(k==='cheques')bindCheques();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
   (OR.list||[]).filter(o=>o.status!=='cancelled').forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.order_no,new Date(o.created_at).toLocaleDateString('en-IN'),title(o.status||''),l.style,title(l.fit||''),title(l.shade||''),l.size,l.qty,l.mrp,(+l.qty||0)*(+l.mrp||0)])));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='My-Topller-orders.csv';a.click();};}if(k==='agsum')bindAgsum();{const st=document.getElementById('bkStopEd');if(st)st.onclick=()=>{BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;go('orders');};}if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
@@ -2160,12 +2160,13 @@ function openCred(pk){const s=credSum().sup.find(x=>x.pk===pk);if(!s)return;cons
  document.getElementById('sheetBg').classList.add('open');document.getElementById('closeS').onclick=closeSheet;}
 
 /* ---------- VISITS (sales / agents) ---------- */
-const OUTC=[['order','Order taken'],['payment','Payment collected'],['followup','Follow-up needed'],['not_available','Party not available'],['other','Other']];
+const OUTC=[['order','Order taken'],['payment','Payment collected'],['promised','Payment promised'],['followup','Follow-up needed'],['not_available','Party not available'],['other','Other']];
 const OUTL=Object.fromEntries(OUTC);
 const VS={mine:null,q:'',picking:false};
 async function loadMyVisits(){const since=new Date(Date.now()-7*864e5).toISOString();
- const {data,error}=await SB.from('visits').select('id,party_key,party,city,at,outcome,note,away,dist_m,first_visit,order_no').eq('user_id',OPTS.uid).gte('at',since).order('at',{ascending:false});
- VS.mine=error?[]:(data||[]);VS.err=error?error.message:'';if(document.querySelector('[data-k="visit"][aria-current="page"]'))go('visit');}
+ const {data,error}=await SB.from('visits').select('*').eq('user_id',OPTS.uid).gte('at',since).order('at',{ascending:false});
+ VS.mine=error?[]:(data||[]);VS.err=error?error.message:'';
+ {const d=await SB.rpc('visits_due');VS.due=d.error?[]:(d.data||[]);}if(document.querySelector('[data-k="visit"][aria-current="page"]'))go('visit');}
 const tm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
 const dd=t=>new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
 const isToday=t=>new Date(t).toDateString()===new Date().toDateString();
@@ -2178,10 +2179,11 @@ VIEWS.visit=function(){if(VS.mine===null){loadMyVisits();return '<div class="sub
   <button class="btn ghost" data-v="back">Back</button>
   <div class="card">${L.map(p=>`<div class="row click" data-vparty="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.state?' · '+esc(title(p.state)):''}</div></div><div class="r"><span class="pill p-acc">Check in</span></div></div>`).join('')||'<div class="sub">No party found.</div>'}</div>`;}
  return `<div><h1>Visits</h1><div class="sub">Check in at every shop you visit: location, shop photo and result.</div></div>
+ ${visOpenCard()}${visDueCard()}
  <button class="btn" data-v="start" style="width:100%;background:#1f8a4c;color:#fff">Check in at a shop</button>
  ${VS.err?`<div class="sub" style="color:var(--bad)">${esc(VS.err)} (run 14_visits.sql in Supabase)</div>`:''}
  <div class="tiles"><div class="tile"><span class="k">Visits today</span><span class="v">${today.length}</span></div><div class="tile"><span class="k">Last 7 days</span><span class="v">${VS.mine.length}</span><span class="n">${VS.mine.filter(v=>v.outcome==='order').length} with orders</span></div></div>
- <div class="card"><h2>My visits <small>last 7 days</small></h2>${VS.mine.map(v=>`<div class="row"><div class="main"><div class="t">${esc(title(v.party))}</div><div class="s">${dd(v.at)} ${tm(v.at)} · ${esc(OUTL[v.outcome]||v.outcome)}${v.order_no?' · '+esc(v.order_no):''}</div>${v.note?`<div class="s">“${esc(v.note)}”</div>`:''}</div><div class="r">${String(v.party_key||'').startsWith('NEW-')?'<span class="pill p-acc">New shop</span>':''}${v.away?`<span class="pill p-bad">${Math.round(v.dist_m)} m away</span>`:v.first_visit?'<span class="pill p-acc">Shop saved</span>':'<span class="pill p-good">At shop</span>'}</div></div>`).join('')||'<div class="sub">No visits yet.</div>'}</div>`;};
+ <div class="card"><h2>My visits <small>last 7 days</small></h2>${VS.mine.map(v=>`<div class="row"><div class="main"><div class="t">${esc(title(v.party))}</div><div class="s">${dd(v.at)} ${tm(v.at)} · ${esc(v.outcome?(OUTL[v.outcome]||v.outcome):(v.out_at?'Not checked out':'At the shop now'))}${v.next_visit?' · next visit '+dd(v.next_visit):''}${v.order_no?' · '+esc(v.order_no):''}</div>${v.note?`<div class="s">“${esc(v.note)}”</div>`:''}</div><div class="r">${String(v.party_key||'').startsWith('NEW-')?'<span class="pill p-acc">New shop</span>':''}${v.away?`<span class="pill p-bad">${Math.round(v.dist_m)} m away</span>`:v.first_visit?'<span class="pill p-acc">Shop saved</span>':'<span class="pill p-good">At shop</span>'}</div></div>`).join('')||'<div class="sub">No visits yet.</div>'}</div>`;};
 function openCheckin(pk){const isNew=pk==='__new';const p=isNew?{party_key:'',party:'',city:'',state:'',agent:''}:PARTIES.find(x=>x.party_key===pk);if(!p)return;const sh=document.getElementById('sheet');
  const st={lat:null,lng:null,acc:null,photo:null,outcome:''};
  sh.innerHTML=`<h2>Check in <small>${isNew?'New shop':esc(title(p.party))}</small></h2><div class="sub">${isNew?'Shop not yet a Topller party. The office will create it in Pratham.':esc(title(p.city||''))}</div>
@@ -2194,15 +2196,13 @@ function openCheckin(pk){const isNew=pk==='__new';const p=isNew?{party_key:'',pa
   <video id="vCam" playsinline autoplay muted style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-top:8px;background:#000"></video>
   <img id="vPrev" alt="Shop photo" style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-top:8px">
   <button class="btn ghost" id="vCamBtn" style="width:100%;margin-top:6px">Open camera</button></div>
- <div class="card" style="padding:10px 14px"><div class="t" style="font-weight:600">3. Result of the visit</div>
-  <div class="seg" style="flex-wrap:wrap">${OUTC.map(([k,l])=>`<button data-out="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
-  <label class="sub" for="vNote">Note (optional)</label><textarea id="vNote" placeholder="e.g. Will order after Diwali stock clears"></textarea></div>
+ <div class="sub">The result of the visit and the next visit date are filled in when you check out.</div>
  <div class="sub" id="vErr" style="color:var(--bad)"></div>
  <button class="btn" id="vGo" style="width:100%;background:#1f8a4c;color:#fff" disabled>Check in</button>
  <button class="btn ghost" id="closeS">Cancel</button>`;
  document.getElementById('sheetBg').classList.add('open');let stream=null;const stopCam=()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}};
  document.getElementById('closeS').onclick=()=>{stopCam();closeSheet();};
- const ready=()=>{document.getElementById('vGo').disabled=!(st.lat!=null&&st.photo&&st.outcome);};
+ const ready=()=>{document.getElementById('vGo').disabled=!(st.lat!=null&&st.photo);};
  const locEl=document.getElementById('vLoc');
  if(!navigator.geolocation){locEl.textContent='This phone cannot share location. Check-in is not possible.';}
  else navigator.geolocation.getCurrentPosition(pos=>{st.lat=pos.coords.latitude;st.lng=pos.coords.longitude;st.acc=pos.coords.accuracy;locEl.innerHTML='Location found <b>±'+Math.round(st.acc)+' m</b>';ready();},
@@ -2224,7 +2224,7 @@ function openCheckin(pk){const isNew=pk==='__new';const p=isNew?{party_key:'',pa
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});cam.srcObject=stream;cam.style.display='block';
    cb.dataset.mode='snap';cb.textContent='Take photo';cb.style.background='#1f8a4c';cb.style.color='#fff';}
   catch(err){er.textContent='Camera not available: '+err.message+'. Allow camera for this app in phone settings.';}};
- sh.querySelectorAll('[data-out]').forEach(b=>b.onclick=()=>{st.outcome=b.dataset.out;sh.querySelectorAll('[data-out]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));ready();});
+
  document.getElementById('vGo').onclick=async e=>{const btn=e.target;btn.disabled=true;btn.textContent='Saving…';const er=document.getElementById('vErr');er.textContent='';
   if(isNew){const g=id=>document.getElementById(id).value.trim();
    const miss=[['nsShop','shop name'],['nsOwner','owner name'],['nsMob','owner mobile'],['nsCity','city'],['nsState','state'],['nsGst','GST number'],['nsAddr','address']].filter(([id])=>!g(id)).map(x=>x[1]);
@@ -2236,13 +2236,83 @@ function openCheckin(pk){const isNew=pk==='__new';const p=isNew?{party_key:'',pa
   stopCam();const path=OPTS.uid+'/'+Date.now()+'.jpg';
   const up=await SB.storage.from('visit-photos').upload(path,st.photo,{contentType:'image/jpeg'});
   if(up.error){er.textContent='Photo upload failed: '+up.error.message;btn.disabled=false;btn.textContent='Check in';return;}
-  const {data,error}=await SB.rpc('check_in',{p_party_key:p.party_key,p_party:p.party,p_city:p.city||'',p_state:p.state||'',p_agent:p.agent||'',p_lat:st.lat,p_lng:st.lng,p_accuracy:st.acc,p_outcome:st.outcome,p_note:document.getElementById('vNote').value.trim(),p_photo_path:path});
+  const {data,error}=await SB.rpc('check_in_start',{p_party_key:p.party_key,p_party:p.party,p_city:p.city||'',p_state:p.state||'',p_agent:p.agent||'',p_lat:st.lat,p_lng:st.lng,p_accuracy:st.acc,p_photo_path:path});
   if(error){er.textContent=error.message;btn.disabled=false;btn.textContent='Check in';return;}
   sh.innerHTML=`<h2>Checked in · ${tm(new Date())}</h2><div class="card" style="border-left:4px solid ${data.away?'var(--bad)':'var(--good)'}"><div class="row"><div class="main"><div class="t">${esc(title(p.party))}</div>
    <div class="s">${data.first?'First visit: this shop\'s location is saved.':data.away?'You are '+data.dist+' m away from this shop\'s saved location. This visit is marked "away from shop".':'At the shop ('+data.dist+' m).'}</div></div></div></div>
-   ${st.outcome==='order'&&!isNew?'<button class="btn" id="vBook" style="width:100%">Book the order now</button>':''}${isNew?'<div class="sub">New shop saved. Orders can be booked in the app once the office creates the party in Pratham (it appears the next morning).</div>':''}<button class="btn ghost" id="closeS">Done</button>`;
+   ${!isNew?'<button class="btn" id="vBook" style="width:100%">Book order</button><button class="btn ghost" id="vChq" style="width:100%">📷 Collect cheque</button>':''}<div class="sub">When you leave the shop, tap <b>Check out</b> on the Visits screen and fill in the result and next visit.</div>${isNew?'<div class="sub">New shop saved. Orders can be booked in the app once the office creates the party in Pratham (it appears the next morning).</div>':''}<button class="btn ghost" id="closeS">Done</button>`;
   VS.mine=null;document.getElementById('closeS').onclick=()=>{closeSheet();VS.picking=false;go('visit');};
-  const vb=document.getElementById('vBook');if(vb)vb.onclick=()=>{closeSheet();VS.picking=false;BK.party=p;BK.lines={};BK.done=null;go('book');};};}
+  const vb=document.getElementById('vBook');if(vb)vb.onclick=()=>{closeSheet();VS.picking=false;BK.party=p;BK.lines={};BK.done=null;go('book');};
+  const vc=document.getElementById('vChq');if(vc)vc.onclick=()=>{closeSheet();VS.picking=false;CHQ.adding=true;CHQ.msg='';CHQ.file=null;CHQ.ocr='';CHQ.q='';CHQ.sel={party_key:p.party_key,party:p.party,city:p.city};go('cheques');};};}
+/* ---------- VISITS: check out with result + next visit; visits due ---------- */
+const visToday=()=>new Date().toLocaleDateString('en-CA');
+const visMin=v=>Math.max(0,Math.round(((v.out_at&&!v.auto_out?new Date(v.out_at):new Date())-new Date(v.at))/60000));
+function visOpen(){return (VS.mine||[]).filter(v=>!v.outcome&&(Date.now()-new Date(v.at))<7*864e5);}
+function visOpenCard(){const L=visOpen();if(!L.length)return '';return L.map(v=>{const live=!v.out_at;const m=visMin(v);
+ return `<div class="card" style="border-left:4px solid ${live?'var(--good)':'var(--warn)'}"><div class="row"><div class="main"><div class="t">${live?'At the shop now':'Not checked out'} · ${esc(title(v.party))}</div>
+ <div class="s">Checked in ${dd(v.at)} ${tm(v.at)}${live?' · '+m+' min'+(m>=120?' · <b style="color:var(--bad)">please check out</b>':''):' · fill in the result and next visit'}</div></div></div>
+ <button class="btn" data-vout="${v.id}" style="width:100%;background:#14213D;color:#fff">Check out</button></div>`;}).join('');}
+function visDueCard(){const t=visToday();const bal={};(typeof parties!=='undefined'?parties:[]).forEach(p=>{bal[p.pk]=p.bal;});
+ const D=(VS.due||[]).filter(r=>r.next_visit&&r.next_visit<=t).sort((a,b)=>a.next_visit<b.next_visit?-1:1);
+ const seen={};(VS.due||[]).forEach(r=>{seen[r.party_key]=r.last_at;});
+ const NV=['sales','agent'].includes(OPTS.role)&&typeof parties!=='undefined'?parties.filter(p=>p.bal>1&&(!seen[p.pk]||(Date.now()-new Date(seen[p.pk]))>30*864e5)).sort((a,b)=>b.bal-a.bal).slice(0,5):[];
+ if(!D.length&&!NV.length)return '';
+ const od=D.filter(r=>r.next_visit<t).length;
+ const row=(pk,name,city,tag,chip,line)=>`<div class="row"><div class="main"><div class="t">${esc(title(name))} <span class="pill ${chip}" style="font-size:11px">${tag}</span></div><div class="s">${line}</div>${bal[pk]>1?`<div class="s"><b>Due ${inr(bal[pk])}</b> ${esc(title(city||''))}</div>`:''}</div>${PARTIES.some(x=>x.party_key===pk)?`<div class="r"><button class="btn" data-vci="${esc(pk)}" style="padding:8px 12px;min-height:40px">Check in</button></div>`:''}</div>`;
+ return `<div class="card"><h2>Visits due <small>${D.length-od} today${od?' · '+od+' overdue':''}</small></h2>
+ ${D.map(r=>{const late=Math.round((new Date(t)-new Date(r.next_visit))/864e5);const res=r.last_outcome?(OUTL[r.last_outcome]||r.last_outcome):'';
+  return row(r.party_key,r.party,r.city,late>0?'Overdue '+late+' day'+(late>1?'s':''):'Today',late>0?'p-bad':'p-acc',
+   'Last '+dd(r.last_at)+(r.last_by?' ('+esc(title(r.last_by))+')':'')+(res?' · '+esc(res):'')+(r.last_outcome==='promised'&&r.promise_amt?' '+inr(r.promise_amt)+' by '+dd(r.promise_dt):'')+(r.last_note?' · “'+esc(r.last_note)+'”':''));}).join('')}
+ ${NV.length?`<div class="sub" style="margin-top:6px"><b>Dues, not visited 30+ days</b></div>${NV.map(p=>row(p.pk,p.name,p.city,seen[p.pk]?'Last '+dd(seen[p.pk]):'Not visited','p-warn','')).join('')}`:''}</div>`;}
+function openCheckout(v){const sh=document.getElementById('sheet');if(!sh)return;
+ const SUG={order:30,payment:30,promised:'p',followup:3,not_available:1,other:7};
+ const st={out:'',next:null,pick:''};
+ const addD=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA');};
+ const draw=()=>{const sug=SUG[st.out];const isP=st.out==='promised';const pd=(document.getElementById('coPd')||{}).value||st.pd||'';
+  const chips=[['1','Tomorrow'],['3','In 3 days'],['7','In 7 days'],['15','In 15 days'],['30','In 30 days']].concat(isP?[['p','On promised date']]:[]);
+  const cur=st.next!==null?st.next:(sug!==undefined?String(sug):null);
+  sh.innerHTML=`<h2>Check out <small>${esc(title(v.party))}</small></h2><div class="sub">Checked in ${tm(v.at)}${v.out_at&&v.auto_out?'':' · '+visMin(v)+' min at the shop'}</div>
+  <div class="card" style="padding:10px 14px"><div class="t" style="font-weight:600">Result of the visit *</div>
+   <div class="seg" style="flex-wrap:wrap">${OUTC.map(([k,l])=>`<button data-cout="${k}" aria-pressed="${st.out===k}">${l}</button>`).join('')}</div>
+   ${isP?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label class="sub">Amount promised *<input id="coPa" inputmode="numeric" value="${esc(st.pa||'')}"></label><label class="sub">By date *<input id="coPd" type="date" value="${esc(pd)}"></label></div>`:''}
+   <label class="sub" for="coNote">Note</label><textarea id="coNote" placeholder="e.g. Owner will pay after 24 Dec, liked 9512 Pista">${esc(st.note||'')}</textarea></div>
+  <div class="card" style="padding:10px 14px"><div class="t" style="font-weight:600">Next visit *</div>
+   <div class="seg" style="flex-wrap:wrap">${chips.map(([k,l])=>`<button data-cnext="${k}" aria-pressed="${cur===k}">${l}${String(sug)===k?' ✓':''}</button>`).join('')}</div>
+   <label class="sub" for="coPick">Or pick a date</label><input id="coPick" type="date" min="${visToday()}" value="${esc(st.pick)}">
+   <div class="sub">${st.out?'Suggested for “'+esc(OUTL[st.out])+'”: '+(sug==='p'?'the promised date':sug===1?'tomorrow':'in '+sug+' days')+'. You can change it.':'Choose the result first.'}</div></div>
+  <div class="sub" id="coErr" style="color:var(--bad)"></div>
+  <button class="btn" id="coGo" style="width:100%;background:#1f8a4c;color:#fff">Check out</button><button class="btn ghost" id="closeS">Cancel</button>`;
+  const keep=()=>{const g=id=>document.getElementById(id);if(g('coNote'))st.note=g('coNote').value;if(g('coPa'))st.pa=g('coPa').value;if(g('coPd'))st.pd=g('coPd').value;if(g('coPick'))st.pick=g('coPick').value;};
+  document.getElementById('closeS').onclick=()=>closeSheet();
+  sh.querySelectorAll('[data-cout]').forEach(b=>b.onclick=()=>{keep();st.out=b.dataset.cout;st.next=null;draw();});
+  sh.querySelectorAll('[data-cnext]').forEach(b=>b.onclick=()=>{keep();st.next=b.dataset.cnext;st.pick='';draw();});
+  document.getElementById('coPick').onchange=e=>{keep();st.pick=e.target.value;st.next='d';draw();};
+  document.getElementById('coGo').onclick=async e=>{keep();const er=document.getElementById('coErr');er.textContent='';
+   if(!st.out){er.textContent='Choose the result of the visit.';return;}
+   const k=st.pick?'d':(st.next!==null?st.next:String(SUG[st.out]));
+   const next=k==='d'?st.pick:k==='p'?st.pd:addD(+k);
+   const pa=+String(st.pa||'').replace(/[^\d.]/g,'');
+   if(st.out==='promised'&&(!(pa>0)||!st.pd)){er.textContent='Write the amount and date the party promised.';return;}
+   if(!next){er.textContent='Choose the next visit.';return;}
+   e.target.disabled=true;e.target.textContent='Saving…';
+   const {error}=await SB.rpc('check_out',{p_id:v.id,p_outcome:st.out,p_note:(st.note||'').trim(),p_next:next,p_promise_amt:st.out==='promised'?pa:null,p_promise_dt:st.out==='promised'?st.pd:null});
+   if(error){er.textContent=error.message+(/function|check_out/.test(error.message)?' (run 48_visit_checkout.sql in Supabase)':'');e.target.disabled=false;e.target.textContent='Check out';return;}
+   sh.innerHTML=`<h2>Checked out</h2><div class="card" style="border-left:4px solid var(--good)"><div class="t">${esc(title(v.party))}</div><div class="s">${esc(OUTL[st.out])} · next visit <b>${dd(next)}</b>. It will be in your “Visits due” list that day.</div></div>${st.out==='order'?'<button class="btn" id="coBook" style="width:100%">Book the order now</button>':''}<button class="btn ghost" id="closeS">Done</button>`;
+   VS.mine=null;document.getElementById('closeS').onclick=()=>{closeSheet();go('visit');};
+   const cb=document.getElementById('coBook');if(cb)cb.onclick=()=>{closeSheet();const p=PARTIES.find(x=>x.party_key===v.party_key);if(p){BK.party=p;BK.lines={};BK.done=null;}go('book');};};};
+ draw();document.getElementById('sheetBg').classList.add('open');}
+function bindVisitExtra(){document.querySelectorAll('[data-vout]').forEach(b=>b.onclick=()=>{const v=(VS.mine||[]).find(x=>String(x.id)===b.dataset.vout);if(v)openCheckout(v);});
+ document.querySelectorAll('[data-vci]').forEach(b=>b.onclick=()=>openCheckin(b.dataset.vci));}
+function teamPlanCard(rows){const P=TM.plan;if(!P||!P.length)return '';const t=visToday();
+ const later={};(TM.lvAll||[]).forEach(x=>{(later[x.party_key]=later[x.party_key]||[]).push(x.at);});
+ const by={};P.forEach(p=>{const done=(later[p.party_key]||[]).some(a=>a>p.at);const st=done?'done':p.next_visit<t?'missed':'today';(by[p.user_id]=by[p.user_id]||{name:p.user_name,due:0,done:0,missed:0,m:[]});const b=by[p.user_id];b.due++;if(st==='done')b.done++;if(st==='missed'){b.missed++;b.m.push(p);}});
+ const avg={};(TM.data||[]).forEach(v=>{if(v.out_at&&!v.auto_out){const a=(avg[v.user_id]=avg[v.user_id]||{s:0,n:0});a.s+=(new Date(v.out_at)-new Date(v.at))/60000;a.n++;}});
+ const L=Object.entries(by).sort((a,b)=>b[1].missed-a[1].missed);const miss=L.flatMap(([,b])=>b.m.map(p=>({...p,who:b.name}))).sort((a,b)=>a.next_visit<b.next_visit?-1:1).slice(0,20);
+ return `<div class="card"><h2>Planned visits vs done <small>${TM.per==='today'?'today':TM.per==='week'?'last 7 days':'last 30 days'}</small></h2>
+ <div class="row" style="font-size:12px;color:var(--muted)"><div class="main">Person</div><div class="r" style="flex-direction:row;gap:14px"><span>Due</span><span>Done</span><span>Missed</span><span>Avg time</span></div></div>
+ ${L.map(([u,b])=>`<div class="row"><div class="main"><div class="t">${esc(title(b.name||''))}</div></div><div class="r" style="flex-direction:row;gap:14px;align-items:center"><span>${b.due}</span><span>${b.done}</span><b style="color:${b.missed?'var(--bad)':'inherit'}">${b.missed}</b><span class="s">${avg[u]?Math.round(avg[u].s/avg[u].n)+' min':'–'}</span></div></div>`).join('')}
+ ${miss.length?`<div class="sub" style="margin-top:6px"><b>Missed visits</b></div>${miss.map(p=>{const late=Math.round((new Date(t)-new Date(p.next_visit))/864e5);return `<div class="row"><div class="main"><div class="t">${esc(title(p.party))}${p.city?', '+esc(title(p.city)):''}</div><div class="s">${esc(title(p.who||''))} · planned ${dd(p.next_visit)} after “${esc(OUTL[p.outcome]||p.outcome||'')}”${p.outcome==='promised'&&p.promise_amt?' '+inr(p.promise_amt):''}${p.note?' · '+esc(p.note):''}</div></div><div class="r"><span class="pill p-bad">${late} day${late>1?'s':''} late</span></div></div>`;}).join('')}`:''}</div>`;}
+
 
 /* ---------- TEAM (owner / office): who is visiting customers ---------- */
 const TM={per:'today',data:null,team:null,last:null,err:''};
@@ -2252,7 +2322,7 @@ async function loadTeam(){const now=new Date();let since=new Date(now);since.set
   SB.from('profiles').select('id,full_name,role,active').in('role',['sales','agent']).eq('active',true),
   fetchAll(()=>SB.from('visits').select('party_key,at').gte('at',new Date(now-90*864e5).toISOString()).order('at',{ascending:false})).catch(()=>[])]);
  {const pr2=await SB.from('prospects').select('*').order('created_at',{ascending:false}).limit(300);TM.pros=pr2.error?[]:(pr2.data||[]);}
- TM.data=v;TM.team=(pr.data||[]).sort((a,b)=>a.role.localeCompare(b.role)||a.full_name.localeCompare(b.full_name));
+ TM.data=v;{const pl=await fetchAll(()=>SB.from('visits').select('id,user_id,user_name,party_key,party,city,at,outcome,note,next_visit,promise_amt').gte('next_visit',since.toLocaleDateString('en-CA')).lte('next_visit',visToday())).catch(()=>[]);TM.plan=pl;}TM.lvAll=lv;TM.team=(pr.data||[]).sort((a,b)=>a.role.localeCompare(b.role)||a.full_name.localeCompare(b.full_name));
  TM.last={};lv.forEach(r=>{if(!TM.last[r.party_key])TM.last[r.party_key]=r.at;});
  if(document.querySelector('[data-k="team"][aria-current="page"]'))go('team');}
 VIEWS.team=function(){if(TM.data===null){loadTeam();return '<div class="sub">Loading team visits…</div>';}
@@ -2264,8 +2334,9 @@ VIEWS.team=function(){if(TM.data===null){loadTeam();return '<div class="sub">Loa
  return `<div><h1>Team visits</h1><div class="sub">Check-ins by salespersons and agents. Times are the server's time.</div></div>
  ${TM.err?`<div class="sub" style="color:var(--bad)">${esc(TM.err)} (run 14_visits.sql in Supabase)</div>`:''}
  <div class="seg">${[['today','Today'],['week','Last 7 days'],['month','Last 30 days']].map(([k,l])=>`<button data-tper="${k}" aria-pressed="${k===TM.per}">${l}</button>`).join('')}</div>
+ ${teamPlanCard(rows)}
  <div class="card"><h2>Visit list</h2>${TM.data.slice(0,150).map(v=>`<div class="row"><div class="main"><div class="t">${esc(title(v.party))}</div>
-   <div class="s">${esc(title(v.user_name||''))} · ${dd(v.at)} ${tm(v.at)} · ${esc(OUTL[v.outcome]||v.outcome)}${v.order_no?' · '+esc(v.order_no):''}</div>${v.note?`<div class="s">“${esc(v.note)}”</div>`:''}
+   <div class="s">${esc(title(v.user_name||''))} · ${dd(v.at)} ${tm(v.at)} · ${esc(v.outcome?(OUTL[v.outcome]||v.outcome):(v.out_at?'Not checked out':'At the shop now'))}${v.next_visit?' · next visit '+dd(v.next_visit):''}${v.order_no?' · '+esc(v.order_no):''}</div>${v.note?`<div class="s">“${esc(v.note)}”</div>`:''}
    <div class="s"><a href="https://maps.google.com/?q=${v.lat},${v.lng}" target="_blank" rel="noopener">Map</a> · <a href="#" data-photo="${esc(v.photo_path)}">Shop photo</a></div></div>
    <div class="r">${v.away?`<span class="pill p-bad">Away ${Math.round(v.dist_m)} m</span>`:v.first_visit?'<span class="pill p-acc">First visit</span>':'<span class="pill p-good">At shop</span>'}</div></div>`).join('')||'<div class="sub">No visits in this period.</div>'}</div>
  ${(()=>{const L=(TM.pros||[]).filter(x=>x.status==='new');const lastV={};TM.data.forEach(v=>{if(String(v.party_key).startsWith('NEW-')&&!lastV[v.party_key])lastV[v.party_key]=v;});
@@ -2371,6 +2442,101 @@ function bindStaff(){const g=x=>document.getElementById(x);
  V.querySelectorAll('[data-stpin]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await SB.rpc('staff_reset_pin',{p_mobile:b.dataset.stpin});STF.msg=error?error.message:'PIN reset asked. At the next PC sync they log in with their mobile number again.';STF.list=null;go('staff');});
  V.querySelectorAll('[data-stoff]').forEach(b=>b.onclick=async()=>{const x=(STF.list||[]).find(y=>y.mobile===b.dataset.stoff);if(!x)return;b.disabled=true;
   const {error}=await SB.rpc('staff_save',{p_mobile:x.mobile,p_name:x.name,p_agent:x.agent,p_active:b.dataset.on==='1'});STF.msg=error?error.message:(x.name+(b.dataset.on==='1'?' switched on':' switched off')+'.');STF.list=null;go('staff');});}
+/* ---------- CHEQUES: photo of cheque by agent / salesman / office; cleared or bounced from Pratham entries ---------- */
+const CHQ={list:null,err:'',msg:'',f:'open',adding:false,sel:null,q:'',ocr:'',file:null,mode:null,busy:false};
+const CHQ_OFFICE=()=>['owner','office','accounts'].includes(OPTS.role);
+async function chqLoad(){try{const {data,error}=await SB.from('cheques').select('*').order('given_at',{ascending:false}).limit(500);if(error)throw error;CHQ.list=data||[];CHQ.err='';
+  if(CHQ_OFFICE()&&!CHQ.mode){const s=await SB.from('app_settings').select('value').eq('key','cheque_mode').maybeSingle();CHQ.mode=(s.data&&s.data.value)||{mode:'a',days:4};}}
+ catch(e){CHQ.list=[];CHQ.err=/cheques|schema cache|does not exist/i.test(e.message||'')?'Cheques are not set up yet.':(e.message||String(e));}
+ if(location.hash==='#cheques')go('cheques');}
+function chqDate(d){if(!d)return '';const x=new Date(String(d).length<=10?d+'T00:00:00':d);return x.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});}
+function chqSteps(c){const S=(t,k)=>`<span class="pill ${k}" style="font-size:11px">${esc(t)}</span>`;const a=[S('Given '+chqDate(c.given_at),'p-good')];
+ if(c.status==='given')a.push(S(c.needs_check?'Office checking':'Not in Pratham yet','p-warn'));
+ if(c.status==='deposited'){a.push(S('Deposited '+chqDate(c.deposited_on),'p-good'));a.push(S('Clearing','p-warn'));}
+ if(c.status==='cleared'){if(c.deposited_on)a.push(S('Deposited '+chqDate(c.deposited_on),'p-good'));a.push(S('Cleared '+chqDate(c.cleared_on),'p-good'));}
+ if(c.status==='bounced')a.push(S('Bounced '+chqDate(c.bounced_on),'p-bad'));
+ return `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:4px">${a.join('<span class="s">›</span>')}</div>`;}
+function chqParse(t){const T=String(t||'').replace(/(\d)[Oo]/g,'$10').replace(/[Oo](\d)/g,'0$1');const r={};
+ const nums=[...T.matchAll(/(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{2,3})+|\d{3,8})(?:\.\d{2})?\s*(?:\/-)?/gi)].map(m=>({v:+m[1].replace(/,/g,''),c:/,/.test(m[1])||/\/-/.test(m[0])||/₹|rs|inr/i.test(m[0])}));
+ const am=nums.filter(n=>n.c&&n.v>=100&&n.v<1e8).sort((a,b)=>b.v-a.v)[0];if(am)r.amount=am.v;
+ const lines=T.split(/\n/).map(s=>s.trim()).filter(Boolean);const micr=lines.slice(-3).join(' ');
+ const six=(micr.match(/(?:^|\D)(\d{6})(?!\d)/)||T.match(/(?:^|\D)(\d{6})(?!\d)/));if(six)r.chq=six[1];
+ const d=T.match(/\b(\d{2})\s?[-\/.]\s?(\d{2})\s?[-\/.]\s?(\d{2,4})\b/)||T.match(/\b(\d)\s?(\d)\s?(\d)\s?(\d)\s?(2)\s?(0)\s?(\d)\s?(\d)\b/);
+ if(d){if(d.length===4){let y=d[3];if(y.length===2)y='20'+y;r.date=`${y}-${d[2]}-${d[1]}`;}else r.date=`${d[5]}${d[6]}${d[7]}${d[8]}-${d[3]}${d[4]}-${d[1]}${d[2]}`;}
+ const BANKS=[[/STATE BANK|\bSBI\b/,'State Bank of India'],[/HDFC/,'HDFC Bank'],[/ICICI/,'ICICI Bank'],[/AXIS/,'Axis Bank'],[/PUNJAB NATIONAL|\bPNB\b/,'Punjab National Bank'],[/PUNJAB\s*&?\s*SIND/,'Punjab & Sind Bank'],[/KOTAK/,'Kotak Mahindra Bank'],[/BARODA/,'Bank of Baroda'],[/CANARA/,'Canara Bank'],[/UNION BANK/,'Union Bank of India'],[/IDFC/,'IDFC First Bank'],[/YES BANK/,'Yes Bank'],[/INDUSIND/,'IndusInd Bank'],[/CENTRAL BANK/,'Central Bank of India'],[/INDIAN OVERSEAS/,'Indian Overseas Bank'],[/BANK OF MAHARASHTRA/,'Bank of Maharashtra'],[/BANK OF INDIA/,'Bank of India'],[/INDIAN BANK/,'Indian Bank'],[/\bUCO\b/,'UCO Bank'],[/IDBI/,'IDBI Bank'],[/FEDERAL/,'Federal Bank'],[/J\s*&\s*K|JAMMU/,'J&K Bank'],[/\bRBL\b|RATNAKAR/,'RBL Bank'],[/SARASWAT/,'Saraswat Bank'],[/COSMOS/,'Cosmos Bank']];
+ const U=T.toUpperCase();const b=BANKS.find(x=>x[0].test(U));if(b)r.bank=b[1];return r;}
+async function chqShrink(file){const url=URL.createObjectURL(file);const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open the photo'));i.src=url;});
+ const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+ return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.82));}
+VIEWS.cheques=function(){if(!['owner','office','accounts','sales','agent'].includes(OPTS.role))return '<div class="sub">Cheques are for staff logins.</div>';
+ if(CHQ.list===null){chqLoad();return '<div class="sub">Loading…</div>';}
+ const L=CHQ.list,off=CHQ_OFFICE(),mode=(CHQ.mode&&CHQ.mode.mode)||'a';const mon=new Date().toISOString().slice(0,7);
+ const open=L.filter(c=>c.status==='given'||c.status==='deposited'),clr=L.filter(c=>c.status==='cleared'&&String(c.cleared_on||'').slice(0,7)===mon),bnc=L.filter(c=>c.status==='bounced');
+ const sum=a=>a.reduce((s,c)=>s+(+c.amount||0),0);
+ const F={open:open,cleared:L.filter(c=>c.status==='cleared'),bounced:bnc,all:L}[CHQ.f]||open;
+ const chk=off?L.filter(c=>c.needs_check==='amount'):[];const old=off?L.filter(c=>c.status==='given'&&!c.needs_check&&(Date.now()-new Date(c.given_at))>7*864e5):[];
+ const tile=(k,v,n,col)=>`<div class="card" style="padding:10px;gap:2px"><span class="sub">${k}</span><b style="font-size:18px;color:${col}">${inr(v)}</b><span class="sub">${n} cheque${n===1?'':'s'}</span></div>`;
+ const parts=CHQ.q.length>=2?PARTIES.filter(p=>(p.party+' '+(p.city||'')).toUpperCase().includes(CHQ.q.toUpperCase())).slice(0,30):[];
+ const s=CHQ.sel||{};
+ return `<button class="btn ghost" onclick="history.back()" style="align-self:flex-start;padding:7px 12px">‹ Back</button>
+ <div><h1>Cheques</h1><div class="sub">Photo of every cheque you collect. The app checks Pratham every morning and tells you when it is ${mode==='b'?'deposited and then ':''}cleared, or if it bounced.</div></div>
+ ${CHQ.err?`<div class="sub" style="color:var(--bad)">${esc(CHQ.err)}</div>`:''}${CHQ.msg?`<div class="card" style="border-left:4px solid var(--good)"><b>${esc(CHQ.msg)}</b></div>`:''}
+ <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tile(mode==='b'?'Given + deposited':'Waiting',sum(open),open.length,'var(--warn)')}${tile('Cleared this month',sum(clr),clr.length,'var(--good)')}${tile('Bounced',sum(bnc),bnc.length,'var(--bad)')}</div>
+ ${CHQ.adding?`<div class="card"><h2>📷 Add a cheque</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">📷 Take photo<input type="file" id="cqCam" accept="image/*" capture="environment" hidden></label><label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer">🖼 From gallery<input type="file" id="cqGal" accept="image/*" hidden></label></div>
+  <div class="sub" id="cqOcr">${CHQ.file?'✓ Photo added. '+esc(CHQ.ocr):'A clear photo of the whole cheque. The app reads the number, amount, date and bank. Please check them.'}</div>
+  <label class="sub">Party *${s.party_key?`<div class="row" style="padding:6px 0"><div class="main"><div class="t">${esc(title(s.party))}</div><div class="s">${esc(title(s.city||''))}</div></div><button class="btn ghost" id="cqSelX" style="padding:4px 10px;min-height:34px">Change</button></div>`:`<input id="cqQ" value="${esc(CHQ.q)}" placeholder="Type party name or city" autocomplete="off">`}</label>
+  ${!s.party_key&&parts.length?`<div class="card" style="padding:6px;gap:0;max-height:220px;overflow:auto">${parts.map(p=>`<button class="row click" data-cqp="${esc(p.party_key)}" style="background:none;border:0;text-align:left;font:inherit;width:100%"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}</div></div></button>`).join('')}</div>`:''}
+  <label class="sub">Amount (₹) *<input id="cqAmt" inputmode="numeric" value="${esc(s.amount||'')}" autocomplete="off"></label>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="sub">Cheque no. *<input id="cqNo" inputmode="numeric" value="${esc(s.chq||'')}" autocomplete="off"></label><label class="sub">Cheque date<input id="cqDt" type="date" value="${esc(s.date||'')}"></label></div>
+  <label class="sub">Bank<input id="cqBank" value="${esc(s.bank||'')}" autocomplete="off"></label>
+  <div class="sub" id="cqErr" style="color:var(--bad)"></div>
+  <button class="btn" id="cqSave">Save cheque · send to office</button><button class="btn ghost" id="cqCancel">Cancel</button>
+  <div class="sub">The party's pending amount is not reduced until the cheque clears in Pratham.</div></div>`:`<button class="btn" id="cqAdd" style="width:100%">📷 Add cheque</button>`}
+ ${chk.length?`<div class="card" style="border-left:4px solid var(--warn)"><h2>Please check · same amount, no cheque no. in Pratham (${chk.length})</h2>${chk.map(c=>`<div class="row"><div class="main"><div class="t">${esc(title(c.party))} · ${inr(c.amount)} · Chq ${esc(c.chq_no)}</div><div class="s">Pratham ${esc(c.check_doc||'')} · ${chqDate(c.check_dt)} · same amount</div></div><div class="r" style="display:flex;flex-direction:column;gap:4px"><button class="btn ghost" data-cqo="confirm" data-id="${c.id}" style="padding:4px 9px;min-height:34px">✓ Same</button><button class="btn ghost" data-cqo="reject" data-id="${c.id}" style="padding:4px 9px;min-height:34px">✕ Not this</button></div></div>`).join('')}</div>`:''}
+ ${old.length?`<div class="card"><h2>Given more than 7 days, not in Pratham (${old.length})</h2><div class="sub">Accounts: has it been deposited and entered in Pratham?</div>${old.map(c=>`<div class="row"><div class="main"><div class="t">${esc(title(c.party))} · ${inr(c.amount)}</div><div class="s">Chq ${esc(c.chq_no)} · given ${chqDate(c.given_at)} by ${esc(c.given_by_name||'')}</div></div></div>`).join('')}</div>`:''}
+ <div style="display:flex;gap:6px;flex-wrap:wrap">${[['open','Open'],['cleared','Cleared'],['bounced','Bounced'],['all','All']].map(([k,l])=>`<button class="chip${CHQ.f===k?' on':''}" data-cqf="${k}" style="font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:7px 12px;min-height:36px;background:${CHQ.f===k?'var(--ink)':'var(--card)'};color:${CHQ.f===k?'var(--card)':'var(--ink)'}">${l}</button>`).join('')}</div>
+ <div class="card">${F.map(c=>`<div class="row"><div class="main"><div class="t">${esc(title(c.party))} · ${inr(c.amount)}</div><div class="s">Chq ${esc(c.chq_no)}${c.bank?' · '+esc(c.bank):''}${c.chq_date?' · dated '+chqDate(c.chq_date):''}${off&&c.given_by_name?' · by '+esc(c.given_by_name):''}</div>${chqSteps(c)}</div>
+  <div class="r" style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${c.photo?`<button class="btn ghost" data-cqph="${esc(c.photo)}" style="padding:4px 9px;min-height:32px">Photo</button>`:''}
+  ${off&&(c.status==='given'||c.status==='deposited')?`<button class="btn ghost" data-cqo="cleared" data-id="${c.id}" style="padding:4px 9px;min-height:32px">Mark cleared</button><button class="btn ghost" data-cqo="bounced" data-id="${c.id}" style="padding:4px 9px;min-height:32px">Bounced</button>`:''}
+  ${c.status==='given'&&(off||c.given_by===OPTS.uid)?`<button class="btn ghost" data-cqdel="${c.id}" style="padding:4px 9px;min-height:32px">Remove</button>`:''}</div></div>`).join('')||'<div class="sub">No cheques here.</div>'}</div>
+ ${off?`<button class="btn ghost" id="cqRun" style="width:100%">🔄 Check with Pratham now</button>`:''}
+ ${OPTS.role==='owner'?`<div class="card"><h2>Cheque settings</h2><div class="t">When does accounts enter a cheque in Pratham?</div>
+  <label class="row" style="gap:10px;align-items:flex-start"><input type="radio" name="cqM" value="a"${mode==='a'?' checked':''} style="min-height:auto;margin-top:4px"><span><b>(a) After the money is in our bank</b><br><span class="s">A Pratham receipt means the cheque is cleared.</span></span></label>
+  <label class="row" style="gap:10px;align-items:flex-start"><input type="radio" name="cqM" value="b"${mode==='b'?' checked':''} style="min-height:auto;margin-top:4px"><span><b>(b) When the cheque is deposited</b><br><span class="s">A Pratham receipt means deposited. Cleared after the working days below with no return entry.</span></span></label>
+  <label class="sub">Working days to wait in (b)<select id="cqDays">${[3,4,5,6,7].map(d=>`<option${(+((CHQ.mode&&CHQ.mode.days)||4))===d?' selected':''}>${d}</option>`).join('')}</select></label>
+  <button class="btn" id="cqSet">Save settings</button></div>`:''}`;};
+function bindCheques(){const g=x=>document.getElementById(x);const redraw=()=>go('cheques');
+ const keep=()=>{const v=id=>{const e=g(id);return e?e.value:undefined;};const s=CHQ.sel||(CHQ.sel={});[['cqAmt','amount'],['cqNo','chq'],['cqDt','date'],['cqBank','bank']].forEach(([i,k])=>{const x=v(i);if(x!==undefined)s[k]=x;});};
+ {const b=g('cqAdd');if(b)b.onclick=()=>{CHQ.adding=true;CHQ.msg='';CHQ.sel={};CHQ.file=null;CHQ.ocr='';CHQ.q='';redraw();};}
+ {const b=g('cqCancel');if(b)b.onclick=()=>{CHQ.adding=false;CHQ.sel=null;CHQ.file=null;redraw();};}
+ {const q=g('cqQ');if(q){q.oninput=()=>{keep();CHQ.q=q.value;redraw();setTimeout(()=>{const e=g('cqQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0);};}}
+ document.querySelectorAll('[data-cqp]').forEach(b=>b.onclick=()=>{keep();const p=PARTIES.find(x=>x.party_key===b.dataset.cqp);if(p){Object.assign(CHQ.sel,{party_key:p.party_key,party:p.party,city:p.city});}redraw();});
+ {const b=g('cqSelX');if(b)b.onclick=e=>{e.preventDefault();keep();CHQ.sel.party_key=null;CHQ.q='';redraw();};}
+ ['cqCam','cqGal'].forEach(id=>{const f=g(id);if(f)f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;keep();CHQ.file=file;CHQ.ocr='Reading…';redraw();
+   const box=()=>g('cqOcr');const say=t=>{const e=box();if(e)e.textContent='✓ Photo added. '+t;};
+   try{const text=await ocrImage(file,say);const r=chqParse(text);const s=CHQ.sel||(CHQ.sel={});const got=[];
+    if(r.amount&&!s.amount){s.amount=String(r.amount);got.push('amount');}if(r.chq&&!s.chq){s.chq=r.chq;got.push('cheque no.');}if(r.date&&!s.date){s.date=r.date;got.push('date');}if(r.bank&&!s.bank){s.bank=r.bank;got.push('bank');}
+    CHQ.ocr=got.length?'Read from photo: '+got.join(', ')+'. Please check.':'Could not read the details. Please type them.';}
+   catch(e){CHQ.ocr='Could not read the photo ('+(e.message||e)+'). Please type the details.';}
+   if(location.hash==='#cheques')redraw();};});
+ {const b=g('cqSave');if(b)b.onclick=async()=>{keep();const s=CHQ.sel||{},e=g('cqErr');const amt=+String(s.amount||'').replace(/[^\d.]/g,''),no=String(s.chq||'').replace(/\D/g,'');
+  if(!s.party_key){e.textContent='Choose the party.';return;}if(!(amt>0)){e.textContent='Write the amount.';return;}if(no.length<4){e.textContent='Write the cheque number.';return;}
+  b.disabled=true;b.textContent='Saving…';let path=null;
+  try{if(CHQ.file){const blob=await chqShrink(CHQ.file);path='c/'+new Date().toISOString().slice(0,7)+'/'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'_'+Math.random().toString(36).slice(2))+'.jpg';
+     const up=await SB.storage.from('cheque-photos').upload(path,blob,{contentType:'image/jpeg',upsert:false});if(up.error)throw up.error;}
+   const {error}=await SB.rpc('cheque_add',{p_party_key:s.party_key,p_amount:amt,p_chq_no:no,p_chq_date:s.date||null,p_bank:s.bank||null,p_photo:path});if(error)throw error;
+   CHQ.msg='Cheque saved: '+title(s.party)+' · '+inr(amt)+' · Chq '+no+'. You will get a notification when it clears.';CHQ.adding=false;CHQ.sel=null;CHQ.file=null;CHQ.list=null;CHQ.f='open';redraw();}
+  catch(x){e.textContent=x.message||String(x);b.disabled=false;b.textContent='Save cheque · send to office';}};}
+ document.querySelectorAll('[data-cqf]').forEach(b=>b.onclick=()=>{CHQ.f=b.dataset.cqf;redraw();});
+ document.querySelectorAll('[data-cqph]').forEach(b=>b.onclick=async()=>{const w=window.open('','_blank');const {data,error}=await SB.storage.from('cheque-photos').createSignedUrl(b.dataset.cqph,600);if(error||!data){if(w)w.close();alert('Could not open the photo');return;}if(w)w.location=data.signedUrl;else location.href=data.signedUrl;});
+ document.querySelectorAll('[data-cqo]').forEach(b=>b.onclick=async()=>{const a=b.dataset.cqo;if((a==='bounced'||a==='cleared')&&!confirm(a==='bounced'?'Mark this cheque as bounced? The agent and owner get a notification.':'Mark this cheque as cleared? The agent gets a notification.'))return;
+  b.disabled=true;const {error}=await SB.rpc('cheque_office',{p_id:+b.dataset.id,p_action:a});if(error){alert(error.message);b.disabled=false;return;}CHQ.msg='';CHQ.list=null;redraw();});
+ document.querySelectorAll('[data-cqdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this cheque from the app? (Only for a wrong entry.)'))return;const {error}=await SB.rpc('cheque_delete',{p_id:+b.dataset.cqdel});if(error){alert(error.message);return;}CHQ.list=null;redraw();});
+ {const b=g('cqRun');if(b)b.onclick=async()=>{b.disabled=true;b.textContent='Checking…';const {data,error}=await SB.rpc('cheques_match');CHQ.msg=error?error.message:(data?data+' cheque'+(data===1?'':'s')+' updated.':'Nothing new in Pratham yet.');CHQ.list=null;redraw();};}
+ {const b=g('cqSet');if(b)b.onclick=async()=>{const m=(document.querySelector('input[name="cqM"]:checked')||{}).value||'a',d=+g('cqDays').value;b.disabled=true;const {error}=await SB.rpc('cheque_settings_save',{p_mode:m,p_days:d});b.disabled=false;
+  if(error){alert(error.message);return;}CHQ.mode={mode:m,days:d};CHQ.msg='Settings saved: mode ('+m+')'+(m==='b'?', '+d+' working days':'')+'.';redraw();};}
+}
 function ordCanEdit(o){return ['new','approval'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
 function ordEdit(o){const P=PARTIES.find(p=>p.party_key===o.party_key)||{party_key:o.party_key,party:o.party,city:o.city,state:o.state};
  BK.party=P;BK.lines={};(o.order_lines||[]).forEach(l=>{const up=x=>String(x||'').toUpperCase();const s=STYLES[l.style+'|'+l.fit]||STYLE_LIST.find(x=>up(x.style)===up(l.style)&&up(x.fit)===up(l.fit))||{key:l.style+'|'+l.fit,style:l.style,fit:l.fit,mrp:l.mrp};
@@ -2446,7 +2612,7 @@ function downloadOrdersCsv(){const L=OR.list.filter(o=>OR.filter==='all'||o.stat
 function bindOrders(){
  V.querySelectorAll('[data-bparty]').forEach(r=>r.onclick=()=>{BK.party=PARTIES.find(p=>p.party_key===r.dataset.bparty);BK.lines={};Object.keys(SETS).forEach(k=>delete SETS[k]);Object.keys(SINGLE).forEach(k=>delete SINGLE[k]);loadResv();go('book');});
  V.querySelectorAll('[data-bstyle]').forEach(r=>r.onclick=()=>openStyle(r.dataset.bstyle));
- V.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{VS.picking=b.dataset.v==='start';VS.q='';go('visit');});
+ V.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{VS.picking=b.dataset.v==='start';VS.q='';go('visit');});bindVisitExtra();
  V.querySelectorAll('[data-vparty]').forEach(r=>r.onclick=()=>openCheckin(r.dataset.vparty));
  keep('vq',v=>VS.q=v,'visit');
  V.querySelectorAll('[data-tper]').forEach(b=>b.onclick=()=>{TM.per=b.dataset.tper;TM.data=null;go('team');});
@@ -2734,6 +2900,7 @@ const TOOL_LIST=[
  ['complaints','Complaints','Problems sent by shops',['owner','office','accounts']],
  ['retailers','Shop logins','Topller 2.0 app for shops',['owner','office','accounts']],
  ['staff','Agent staff logins','Logins for agents\' staff',['owner','office']],
+ ['cheques','Cheques','Collected cheques: cleared, bounced, settings',['owner','office','accounts']],
  ['tset','Settings','Approval rule, costs, commission',['owner','accounts']]];
 Object.assign(VIEWS,{
 tools(){if(APPR===null)loadAppr().then(()=>{if(location.hash==='#tools')go('tools');});
