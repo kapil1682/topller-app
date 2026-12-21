@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=113;
+const APP_V=114;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -2552,7 +2552,7 @@ async function ssLoad(pk){SS.pk=pk;SS.snaps=null;SS.recv=null;SS.pick={};SS.load
   if(error)throw error;SS.snaps=data||[];
   const since=new Date(Date.now()-120*864e5).toISOString().slice(0,10);
   const {data:dl}=await SB.from('dispatch_lines').select('style,fit,shade,size,qty,pack_dt').eq('party_key',pk).gte('pack_dt',since).limit(5000);
-  SS.recv=dl||[];SS.load='';}
+  SS.recv=dl||[];try{const {data:pf}=await SB.from('party_profile').select('profile').eq('party_key',pk).maybeSingle();SS.prof=(pf&&pf.profile)||null;}catch(e){SS.prof=null;}SS.load='';}
  catch(e){SS.snaps=[];SS.recv=[];SS.load=/shop_stock|does not exist|schema cache/i.test(e.message||'')?'Shop stock is not set up yet (run 49_shop_stock.sql).':(e.message||String(e));}
  if(location.hash==='#rstock')go('rstock');}
 async function ssListLoad(){try{const {data,error}=await SB.from('shop_stock').select('party_key,party,city,at,source,total_pcs,by_name').order('at',{ascending:false}).limit(500);if(error)throw error;
@@ -2624,22 +2624,45 @@ async function ssReadExcel(file){await loadScript('https://cdn.jsdelivr.net/npm/
     for(let j=i+1;j<A.length;j++){const r=A[j]||[];const code=String(r[ci]==null?'':r[ci]).trim().replace(/\.0+$/,'');if(!/^\d{1,14}$/.test(code))continue;
      out.rows.push({code,stock:Math.max(0,+r[cl]||0),sold:soldOf(r),name:String(r[t.indexOf('ITEM NAME')]||'')});}
     return out;}
+   const fc=(re)=>t.findIndex(v=>re.test(v));
+   const rs=fc(/^(STYLE( NAME| NO\.?)?|DESIGN( NAME| NO\.?)?|DESIGN NUMBER)$/),rc=fc(/^(COLOU?R( NAME)?|SHADE( NAME)?)$/),rz=fc(/^SIZE( NAME)?$/),
+     rq=fc(/^(CBS QTY|CLOSING( STOCK| QTY| BAL\.?)?|CL\.? ?(QTY|STOCK)|STOCK( QTY)?|BALANCE( QTY)?|BAL\.? QTY|QTY)$/),rsl=fc(/^(SLS QTY|SALES?( QTY)?|SOLD( QTY)?|NET SALES?( QTY)?)$/);
+   if(rs>=0&&rc>=0&&rz>=0&&rq>=0){out.kind='rows';
+    for(let j=i+1;j<A.length;j++){const r=A[j]||[];const st=SSU(r[rs]);if(!/\d{3,5}/.test(st))continue;
+     out.rows.push({style:st,shade:SSU(r[rc]),size:String(r[rz]==null?'':r[rz]).trim().replace(/\.0+$/,''),stock:Math.max(0,+r[rq]||0),sold:rsl>=0?Math.max(0,+r[rsl]||0):0});}
+    return out;}
    const iname=t.indexOf('ITEM NAME');const sz=t.map((v,k)=>/^\d{2}$/.test(v)?k:-1).filter(k=>k>=0);
    if(iname>=0&&sz.length>=3){out.kind='matrix';
     for(let j=i+1;j<A.length;j++){const r=A[j]||[];const nmv=SSU(r[iname]);const m=nmv.match(/^(\d{3,5})(?:-([A-Z]+))?\s+(.+)$/);if(!m)continue;
      sz.forEach(k=>{const q=+r[k]||0;if(q>0)out.rows.push({style:m[1],sfx:m[2]||'',shade:m[3].trim(),size:t[k],stock:q,sold:0});});}
     return out;}}}
  return out;}
-const SS_SFX={SMF:'SMART FIT',BC:'BOOTCUT',SK:'SKINNY FIT',RF:'RELAXED FIT',CF:'COMFORT FIT'};
+const SS_SFX={SMF:'SMART FIT',SF:'SMART FIT',BC:'BOOTCUT',SK:'SKINNY FIT',RF:'RELAXED FIT',CF:'COMFORT FIT',SL:'SLIM FIT',
+ SFFW:'SMART FIT FLEXI WAIST',SMFFW:'SMART FIT FLEXI WAIST',SFAW:'SMART FIT ACTIVE WAIST',SMFAW:'SMART FIT ACTIVE WAIST',RFAW:'RELAXED FIT ACTIVE WAIST',SKAW:'SKINNY FIT ACTIVE-WAIST'};
+const ssCN=v=>SSU(v).replace(/[^A-Z0-9]/g,'');
+function ssShadeOf(s,raw){const n=ssCN(raw);if(!n)return null;const K=Object.keys(s.shades||{});
+ return K.find(c=>ssCN(c)===n)||K.find(c=>{const m=ssCN(c);return m.length>=4&&n.length>=4&&(m.startsWith(n)||n.startsWith(m));})||null;}
+/* design text from the shop's software ("TO9351", "8436-SMF", "4192BC") + colour -> Topller design, fit and colour */
+function ssResolve(styleRaw,shadeRaw,sfx0){const m=SSU(styleRaw).match(/^(?:TO)?\s*0*(\d{3,5})\s*[-\/ ]?\s*([A-Z]*)/);if(!m)return null;
+ const num=m[1],sfx=SSU(sfx0||m[2]||'');const fit=SS_SFX[sfx]||'';
+ let C=Object.values(STYLES).filter(s=>SSU(s.style).replace(/\.$/,'')===num);const have=new Set(C.map(s=>SSU(s.fit)));
+ ((SS.cat&&SS.cat[num])||[]).forEach(c=>{if(!have.has(SSU(c.fit))){have.add(SSU(c.fit));C.push(c);}});if(fit){const F=C.filter(s=>SSU(s.fit)===fit);if(F.length)C=F;}
+ if(!C.length)return null;
+ const W=C.map(s=>({s,sh:ssShadeOf(s,shadeRaw)})).filter(x=>x.sh);
+ const prof={};Object.entries((SS.prof&&SS.prof.style)||{}).forEach(([k,v])=>{prof[SSU(k)]=v;});const rv={};(SS.recv||[]).forEach(r=>{const k=SSU(r.style+'|'+r.fit);rv[k]=(rv[k]||0)+(+r.qty||0);});const score=x=>((prof[SSU(x.s.style+'|'+x.s.fit)]||0)+(rv[SSU(x.s.style+'|'+x.s.fit)]||0))*1000+(x.s.pcs||0);
+ const L=(W.length?W:C.map(s=>({s,sh:null}))).sort((a,b)=>score(b)-score(a));
+ const best=L[0];return {s:best.s,shade:best.sh||SSU(shadeRaw).replace(/\s+/g,' ').trim(),guess:!fit&&C.length>1};}
 async function ssLookup(codes){const M={};const U=[...new Set(codes)];for(let i=0;i<U.length;i+=1000){const {data,error}=await SB.rpc('bc_lookup',{p_codes:U.slice(i,i+1000)});if(error)throw error;(data||[]).forEach(r=>{M[r.code]=r;});}return M;}
 /* turn scanned codes / Excel rows into a draft for review */
 async function ssBuildDraft(src,rows,meta){const items={},unm={};
  if(src==='scan'||meta.kind==='code'){const M=await ssLookup(rows.map(r=>r.code));
   rows.forEach(r=>{const b=M[r.code];if(!b){unm[r.code]=(unm[r.code]||0)+(r.stock||1);return;}const k=ssKey(b);const o=items[k]||(items[k]={bc:r.code,style:b.style,fit:b.fit||'',shade:b.shade||'',size:String(b.size||''),stock:0,sold:0});o.stock+=r.stock||0;o.sold+=r.sold||0;});}
- else{rows.forEach(r=>{const fit=SS_SFX[r.sfx]||'';const s=ssStyle(r.style,fit);if(!s){unm[r.style+' '+r.shade+' '+r.size]=(unm[r.style+' '+r.shade+' '+r.size]||0)+r.stock;return;}
-  const k=ssKey({style:s.style,fit:s.fit,shade:r.shade,size:r.size});const o=items[k]||(items[k]={bc:'',style:s.style,fit:s.fit,shade:r.shade,size:r.size,stock:0,sold:0});o.stock+=r.stock;});}
+ else{let g=0;SS.cat={};try{const nums=[...new Set(rows.map(r=>(SSU(r.style).match(/(\d{3,5})/)||[])[1]).filter(Boolean))];
+  const {data,error}=await SB.rpc('design_fits',{p_styles:nums});if(!error)(data||[]).forEach(r=>{const n=SSU(r.style).replace(/\.$/,'');const L=SS.cat[n]||(SS.cat[n]=[]);let o=L.find(x=>x.fit===r.fit);if(!o)L.push(o={key:r.style+'|'+r.fit,style:r.style,fit:r.fit,pcs:0,shades:{}});if(r.shade)o.shades[r.shade]={};});}catch(e){}
+  rows.forEach(r=>{const x=ssResolve(r.style,r.shade,r.sfx);const lbl=r.style+' '+r.shade;if(!x){unm[lbl]=(unm[lbl]||0)+(r.stock||0);return;}if(x.guess)g+=r.stock||0;
+  const k=ssKey({style:x.s.style,fit:x.s.fit,shade:x.shade,size:r.size});const o=items[k]||(items[k]={bc:'',style:x.s.style,fit:x.s.fit,shade:x.shade,size:String(r.size),stock:0,sold:0});o.stock+=r.stock||0;o.sold+=r.sold||0;});meta.guessed=g;}
  const L=Object.values(items).filter(o=>o.stock>0||o.sold>0);
- SS.draft={source:src,items:L,unmatched:Object.entries(unm).map(([code,q])=>({code,qty:q})),from:meta.from||null,to:meta.to||null,file:meta.file||null,
+ SS.draft={source:src,guessed:meta.guessed||0,items:L,unmatched:Object.entries(unm).map(([code,q])=>({code,qty:q})),from:meta.from||null,to:meta.to||null,file:meta.file||null,
   pcs:L.reduce((a,o)=>a+o.stock,0),sold:L.reduce((a,o)=>a+o.sold,0),designs:new Set(L.map(o=>o.style+'|'+o.fit)).size};}
 VIEWS.rstock=function(){const S=ssShops();
  if(!SS.pk&&IS_DEALER&&S.length)SS.pk=S[0].party_key;
@@ -2660,7 +2683,8 @@ VIEWS.rstock=function(){const S=ssShops();
  if(SS.draft){const d=SS.draft;const by={};d.items.forEach(o=>{const k=o.style+' · '+title(o.fit||'')+' · '+title(o.shade||'');(by[k]=by[k]||[]).push(o);});
   return `${head}<div class="card"><h2>Check before saving</h2>
    <div class="row"><div class="main"><div class="t">${d.pcs} Topller pcs in shop · ${d.designs} designs</div><div class="s">${d.source==='scan'?'Scanned now':'From '+esc(d.file||'Excel')}${d.from?' · '+dmy(d.from)+' to '+dmy(d.to):''}${d.source==='excel'&&d.sold?' · '+d.sold+' pcs sold in this period':''}</div></div></div>
-   ${d.unmatched.length?`<div class="row"><div class="main"><div class="t" style="color:var(--warn)">${d.unmatched.reduce((a,u)=>a+u.qty,0)} pcs not matched</div><div class="s">${esc(d.unmatched.slice(0,8).map(u=>u.code).join(', '))}${d.unmatched.length>8?'…':''} · not Topller barcodes, left out</div></div></div>`:''}
+   ${d.guessed?`<div class="row"><div class="main"><div class="t">${d.guessed} pcs had no fit in the file</div><div class="s">Fit taken from what Topller sent this shop. Check the list below.</div></div></div>`:''}
+   ${d.unmatched.length?`<div class="row"><div class="main"><div class="t" style="color:var(--warn)">${d.unmatched.reduce((a,u)=>a+u.qty,0)} pcs not matched</div><div class="s">${esc(d.unmatched.slice(0,8).map(u=>u.code).join(', '))}${d.unmatched.length>8?'…':''} · not found in Topller designs, left out</div></div></div>`:''}
    ${Object.entries(by).slice(0,60).map(([k,L])=>`<div class="row"><div class="main"><div class="t">${esc(k)}</div><div class="s">${L.sort((a,b)=>SZORD(a.size)-SZORD(b.size)).map(o=>esc(o.size)+': '+o.stock+(d.source==='excel'&&o.sold?' (sold '+o.sold+')':'')).join(' · ')}</div></div></div>`).join('')}</div>
    ${d.source==='scan'?'<button class="btn ghost" data-ss="more" style="width:100%">📷 Scan more pieces</button>':''}
    <div class="sub" id="ssErr" style="color:var(--bad)"></div>
@@ -2693,7 +2717,8 @@ function bindRstock(){const V=document.getElementById('view');if(!V)return;
  const sh=document.getElementById('ssShop');if(sh)sh.onchange=()=>{SS.pk=sh.value;SS.snaps=null;SS.load='';SS.draft=null;SS.msg='';go('rstock');};
  V.querySelectorAll('[data-sspick]').forEach(b=>b.onclick=()=>{const id=b.dataset.sspick;SS.pick[id]=SS.pick[id]===false;go('rstock');});
  const f=document.getElementById('ssFile');if(f)f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;SS.msg='';SS.load='Reading '+file.name+'…';go('rstock');
-  try{const x=await ssReadExcel(file);if(!x.rows.length)throw new Error('Could not find Topller items in this file. Use the closing stock report, item wise, with the item code column.');
+  try{const x=await ssReadExcel(file);if(!x.from){const m=String(file.name).match(/(\d{2})[-_.](\d{2})[-_.](\d{4})\D+(\d{2})[-_.](\d{2})[-_.](\d{4})/);
+    if(m){x.from=m[3]+'-'+m[2]+'-'+m[1];x.to=m[6]+'-'+m[5]+'-'+m[4];}else{const d=new Date();const fy=d.getMonth()<3?d.getFullYear()-1:d.getFullYear();x.from=fy+'-04-01';x.to=d.toISOString().slice(0,10);}}if(!x.rows.length)throw new Error('Could not find Topller items in this file. Use the closing stock report, item wise, with the item code column.');
    await ssBuildDraft('excel',x.rows,{kind:x.kind,from:x.from,to:x.to,file:file.name});SS.load='';}catch(e){SS.load='';SS.msg='';SS.draft=null;alert(e.message||String(e));}go('rstock');};
  V.querySelectorAll('[data-ss]').forEach(b=>b.onclick=async()=>{const a=b.dataset.ss;
   if(a==='shops'){SS.pk=null;SS.snaps=null;SS.draft=null;SS.msg='';SS.list=null;go('rstock');}
@@ -2714,7 +2739,6 @@ function bindRstock(){const V=document.getElementById('view');if(!V)return;
    if(!added){alert('Nothing available to order right now.');return;}
    go('book');setTimeout(()=>{try{openReview();}catch(e){}},50);}
  });}
-
 function ordCanEdit(o){return ['new','approval'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
 function ordEdit(o){const P=PARTIES.find(p=>p.party_key===o.party_key)||{party_key:o.party_key,party:o.party,city:o.city,state:o.state};
  BK.party=P;BK.lines={};(o.order_lines||[]).forEach(l=>{const up=x=>String(x||'').toUpperCase();const s=STYLES[l.style+'|'+l.fit]||STYLE_LIST.find(x=>up(x.style)===up(l.style)&&up(x.fit)===up(l.fit))||{key:l.style+'|'+l.fit,style:l.style,fit:l.fit,mrp:l.mrp};
