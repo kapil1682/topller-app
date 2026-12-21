@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=114;
+const APP_V=115;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -437,7 +437,8 @@ function go(k,fromPop){try{if(!fromPop&&CURV&&k!==CURV&&!IN_BOOT)history.pushSta
  if(keep){V.scrollTop=vs;window.scrollTo(0,ws);}else V.scrollTop=0;bind(k);
  if(keep&&aid){const el=document.getElementById(aid);if(el&&el.focus&&/INPUT|TEXTAREA/.test(el.tagName)){try{el.focus({preventScroll:true});}catch(e){}}}}
 function waLink(p){const m=String(p.mobile||'').replace(/\D/g,'').slice(-10);if(m.length!==10)return '';
-  const msg=`Namaste ${title(p.name)} ji,\nTopller ki taraf se payment reminder: ${inr(p.bal)} pending hai${p.od90>0?` (${inr(p.od90)} 90 din se zyada purana)`:''}.\nKripya jaldi payment kar dijiye. Dhanyavaad!\n— Team Topller`;
+  const oa=(p.items||[]).filter(r=>r.amt>0&&r.age>90).map(r=>Math.round(r.age)),lo=oa.length?Math.min(...oa):0,hi=oa.length?Math.max(...oa):0,dd=lo===hi?`${hi} din`:`${lo} se ${hi} din`;
+  const msg=`Namaste ${title(p.name)} ji,\nTopller ki taraf se payment reminder: ${inr(p.bal)} pending hai${p.od90>0&&hi?` (${inr(p.od90)} ${dd} purana)`:''}.\nKripya jaldi payment kar dijiye. Dhanyavaad!\n— Team Topller`;
   return `https://wa.me/91${m}?text=${encodeURIComponent(msg)}`;}
 
 /* ---------- views ---------- */
