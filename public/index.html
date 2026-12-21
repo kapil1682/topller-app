@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=112;
+const APP_V=113;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -432,7 +432,7 @@ function barsSVG(data,{h=150,fmt=inr,hi=-1,color='var(--accent)'}={}){
 let CURV=null,IN_BOOT=true;
 function go(k,fromPop){try{if(!fromPop&&CURV&&k!==CURV&&!IN_BOOT)history.pushState({tp:'v',k},'','#'+k);else history.replaceState({tp:'v',k},'','#'+k);}catch(e){}CURV=k;nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));
  /* same fabric-order step re-drawn (after a tap or a typed value): stay where the user was instead of jumping to the top */
- const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack','cheques'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
+ const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack','cheques','rstock'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
  V.innerHTML=VIEWS[k]();V.dataset.sig=fsig();
  if(keep){V.scrollTop=vs;window.scrollTo(0,ws);}else V.scrollTop=0;bind(k);
  if(keep&&aid){const el=document.getElementById(aid);if(el&&el.focus&&/INPUT|TEXTAREA/.test(el.tagName)){try{el.focus({preventScroll:true});}catch(e){}}}}
@@ -1443,7 +1443,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){svSearchBind();if(k==='staff')bindStaff();if(k==='cheques')bindCheques();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
+function bindExpoTags(k){svSearchBind();if(k==='rstock')bindRstock();if(k==='staff')bindStaff();if(k==='cheques')bindCheques();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
   (OR.list||[]).filter(o=>o.status!=='cancelled').forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.order_no,new Date(o.created_at).toLocaleDateString('en-IN'),title(o.status||''),l.style,title(l.fit||''),title(l.shade||''),l.size,l.qty,l.mrp,(+l.qty||0)*(+l.mrp||0)])));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='My-Topller-orders.csv';a.click();};}if(k==='agsum')bindAgsum();{const st=document.getElementById('bkStopEd');if(st)st.onclick=()=>{BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;go('orders');};}if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
@@ -2180,6 +2180,7 @@ VIEWS.visit=function(){if(VS.mine===null){loadMyVisits();return '<div class="sub
   <div class="card">${L.map(p=>`<div class="row click" data-vparty="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${p.state?' · '+esc(title(p.state)):''}</div></div><div class="r"><span class="pill p-acc">Check in</span></div></div>`).join('')||'<div class="sub">No party found.</div>'}</div>`;}
  return `<div><h1>Visits</h1><div class="sub">Check in at every shop you visit: location, shop photo and result.</div></div>
  ${visOpenCard()}${visDueCard()}
+ <button class="btn ghost" data-go="rstock" style="width:100%">📦 Shop stock · upload Excel, see what to refill</button>
  <button class="btn" data-v="start" style="width:100%;background:#1f8a4c;color:#fff">Check in at a shop</button>
  ${VS.err?`<div class="sub" style="color:var(--bad)">${esc(VS.err)} (run 14_visits.sql in Supabase)</div>`:''}
  <div class="tiles"><div class="tile"><span class="k">Visits today</span><span class="v">${today.length}</span></div><div class="tile"><span class="k">Last 7 days</span><span class="v">${VS.mine.length}</span><span class="n">${VS.mine.filter(v=>v.outcome==='order').length} with orders</span></div></div>
@@ -2240,9 +2241,10 @@ function openCheckin(pk){const isNew=pk==='__new';const p=isNew?{party_key:'',pa
   if(error){er.textContent=error.message;btn.disabled=false;btn.textContent='Check in';return;}
   sh.innerHTML=`<h2>Checked in · ${tm(new Date())}</h2><div class="card" style="border-left:4px solid ${data.away?'var(--bad)':'var(--good)'}"><div class="row"><div class="main"><div class="t">${esc(title(p.party))}</div>
    <div class="s">${data.first?'First visit: this shop\'s location is saved.':data.away?'You are '+data.dist+' m away from this shop\'s saved location. This visit is marked "away from shop".':'At the shop ('+data.dist+' m).'}</div></div></div></div>
-   ${!isNew?'<button class="btn" id="vBook" style="width:100%">Book order</button><button class="btn ghost" id="vChq" style="width:100%">📷 Collect cheque</button>':''}<div class="sub">When you leave the shop, tap <b>Check out</b> on the Visits screen and fill in the result and next visit.</div>${isNew?'<div class="sub">New shop saved. Orders can be booked in the app once the office creates the party in Pratham (it appears the next morning).</div>':''}<button class="btn ghost" id="closeS">Done</button>`;
+   ${!isNew?'<button class="btn" id="vBook" style="width:100%">Book order</button><button class="btn ghost" id="vChq" style="width:100%">📷 Collect cheque</button><button class="btn ghost" id="vStk" style="width:100%">📦 Shop stock & refill</button>':''}<div class="sub">When you leave the shop, tap <b>Check out</b> on the Visits screen and fill in the result and next visit.</div>${isNew?'<div class="sub">New shop saved. Orders can be booked in the app once the office creates the party in Pratham (it appears the next morning).</div>':''}<button class="btn ghost" id="closeS">Done</button>`;
   VS.mine=null;document.getElementById('closeS').onclick=()=>{closeSheet();VS.picking=false;go('visit');};
   const vb=document.getElementById('vBook');if(vb)vb.onclick=()=>{closeSheet();VS.picking=false;BK.party=p;BK.lines={};BK.done=null;go('book');};
+  const vk=document.getElementById('vStk');if(vk)vk.onclick=()=>{closeSheet();VS.picking=false;SS.pk=p.party_key;SS.snaps=null;SS.load='';SS.draft=null;SS.msg='';go('rstock');};
   const vc=document.getElementById('vChq');if(vc)vc.onclick=()=>{closeSheet();VS.picking=false;CHQ.adding=true;CHQ.msg='';CHQ.file=null;CHQ.ocr='';CHQ.q='';CHQ.sel={party_key:p.party_key,party:p.party,city:p.city};go('cheques');};};}
 /* ---------- VISITS: check out with result + next visit; visits due ---------- */
 const visToday=()=>new Date().toLocaleDateString('en-CA');
@@ -2537,6 +2539,182 @@ function bindCheques(){const g=x=>document.getElementById(x);const redraw=()=>go
  {const b=g('cqSet');if(b)b.onclick=async()=>{const m=(document.querySelector('input[name="cqM"]:checked')||{}).value||'a',d=+g('cqDays').value;b.disabled=true;const {error}=await SB.rpc('cheque_settings_save',{p_mode:m,p_days:d});b.disabled=false;
   if(error){alert(error.message);return;}CHQ.mode={mode:m,days:d};CHQ.msg='Settings saved: mode ('+m+')'+(m==='b'?', '+d+' working days':'')+'.';redraw();};}
 }
+/* ================= SHOP STOCK & REFILL (v113): scan Topller tags or upload the shop's Excel ================= */
+const SS={pk:null,snaps:null,load:'',draft:null,pick:{},msg:'',busy:false,list:null,q:'',recv:null};
+const SSU=v=>String(v==null?'':v).trim().toUpperCase();
+const ssStaff=()=>['owner','office','accounts','sales','agent'].includes(OPTS.role);
+let SSIDX=null;
+function ssStyle(style,fit){if(!SSIDX){SSIDX={};Object.values(STYLES).forEach(s=>{SSIDX[SSU(s.style)+'|'+SSU(s.fit)]=s;const k2=SSU(s.style)+'|*';SSIDX[k2]=SSIDX[k2]===undefined?s:null;});}
+ return SSIDX[SSU(style)+'|'+SSU(fit)]||(fit?null:SSIDX[SSU(style)+'|*'])||null;}
+function ssShops(){return IS_DEALER?myShops():PARTIES.slice().sort((a,b)=>String(a.party).localeCompare(String(b.party)));}
+async function ssLoad(pk){SS.pk=pk;SS.snaps=null;SS.recv=null;SS.pick={};SS.load='Loading…';
+ try{const {data,error}=await SB.from('shop_stock').select('*').eq('party_key',pk).order('at',{ascending:false}).limit(2);
+  if(error)throw error;SS.snaps=data||[];
+  const since=new Date(Date.now()-120*864e5).toISOString().slice(0,10);
+  const {data:dl}=await SB.from('dispatch_lines').select('style,fit,shade,size,qty,pack_dt').eq('party_key',pk).gte('pack_dt',since).limit(5000);
+  SS.recv=dl||[];SS.load='';}
+ catch(e){SS.snaps=[];SS.recv=[];SS.load=/shop_stock|does not exist|schema cache/i.test(e.message||'')?'Shop stock is not set up yet (run 49_shop_stock.sql).':(e.message||String(e));}
+ if(location.hash==='#rstock')go('rstock');}
+async function ssListLoad(){try{const {data,error}=await SB.from('shop_stock').select('party_key,party,city,at,source,total_pcs,by_name').order('at',{ascending:false}).limit(500);if(error)throw error;
+ const seen={};SS.list=(data||[]).filter(r=>seen[r.party_key]?false:(seen[r.party_key]=1));}catch(e){SS.list=[];SS.load=e.message||String(e);}if(location.hash==='#rstock')go('rstock');}
+const ssKey=(r)=>[SSU(r.style),SSU(r.fit),SSU(r.shade),SSU(r.size)].join('|');
+/* work out what to refill */
+function ssAnalyse(){const cur=SS.snaps&&SS.snaps[0];if(!cur)return null;const prev=SS.snaps[1]||null;
+ const hasSales=cur.source==='excel'&&(+cur.sold_pcs||0)>0;
+ const days=hasSales&&cur.period_from?Math.max(1,(new Date(cur.period_to||cur.at)-new Date(cur.period_from))/864e5):null;
+ const R={};const add=(r,f,v)=>{const k=ssKey(r);const o=R[k]||(R[k]={style:r.style,fit:r.fit||'',shade:r.shade||'',size:String(r.size||''),stock:0,sold:null,recv:0,was:0});
+  if(f==='sold')o.sold=(o.sold||0)+v;else o[f]+=v;};
+ (cur.items||[]).forEach(r=>{add(r,'stock',+r.stock||0);if(hasSales)add(r,'sold',+r.sold||0);});
+ const curAt=new Date(cur.at);
+ (SS.recv||[]).forEach(r=>{const d=new Date(r.pack_dt);if(prev?d>new Date(prev.at)&&d<=curAt:d>=new Date(curAt-120*864e5))add(r,'recv',+r.qty||0);});
+ if(prev)(prev.items||[]).forEach(r=>add(r,'was',+r.stock||0));
+ if(!hasSales)Object.values(R).forEach(o=>{if(prev||o.recv){const s=o.was+o.recv-o.stock;o.sold=s>0?s:0;}});
+ const G={};Object.values(R).forEach(o=>{const k=SSU(o.style)+'|'+SSU(o.fit)+'|'+SSU(o.shade);(G[k]=G[k]||{style:o.style,fit:o.fit,shade:o.shade,sizes:[]}).sizes.push(o);});
+ const soldOut=[],missing=[],slow=[];
+ Object.values(G).forEach(g=>{const st=g.sizes.reduce((a,o)=>a+o.stock,0),sold=g.sizes.reduce((a,o)=>a+(o.sold||0),0);
+  const s=ssStyle(g.style,g.fit);const sn=s&&Object.keys(s.shades).find(c=>SSU(c)===SSU(g.shade));const avail=sn?stockFor(s,sn):{};
+  const want=o=>{let q=1;if(o.sold&&days)q=Math.round(o.sold/Math.max(1,days/30));else if(o.sold)q=Math.min(o.sold,2);return Math.max(1,Math.min(4,q));};
+  const mk=list=>list.sort((a,b)=>SZORD(a.size)-SZORD(b.size)).map(o=>({size:o.size,qty:want(o),ok:!!(avail[o.size]>0)}));
+  if(st===0&&(sold>0||g.sizes.some(o=>o.was>0||o.recv>0))){const L=mk(g.sizes.filter(o=>(o.sold||0)>0||o.recv>0||o.was>0));soldOut.push({g,s,sold,lines:L});}
+  else if(st>0){const gone=g.sizes.filter(o=>o.stock===0&&((o.sold||0)>0||o.was>0||o.recv>0));
+   if(gone.length)missing.push({g,s,sold,left:g.sizes.filter(o=>o.stock>0).map(o=>o.size).sort((a,b)=>SZORD(a)-SZORD(b)),lines:mk(gone)});
+    const noSale=hasSales?(sold===0&&days>=60):(prev&&(curAt-new Date(prev.at))>=30*864e5&&g.sizes.every(o=>o.sold===0&&o.recv===0));
+   if(noSale)slow.push({g,st});}});
+ soldOut.sort((a,b)=>b.sold-a.sold);missing.sort((a,b)=>b.sold-a.sold);slow.sort((a,b)=>b.st-a.st);
+ return {cur,prev,days,hasSales,soldOut,missing,slow,tot:cur.total_pcs};}
+const ssLineTxt=L=>L.map(l=>l.size+(l.qty>1?' ×'+l.qty:'')).join(', ');
+/* camera scanner for 1-D barcodes (Code 128 on Topller tags): phone's own reader, or ZXing (iPhone) */
+async function ssScan(onCode,status){const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:10px';
+ ov.innerHTML=`<div style="position:relative;width:100%;max-width:520px"><video playsinline muted style="width:100%;max-height:55vh;object-fit:cover;display:block"></video><div style="position:absolute;left:8%;right:8%;top:32%;height:36%;border:3px solid #5FD08F;border-radius:12px;pointer-events:none"></div></div>
+ <div id="ssSt" style="color:#fff;margin:10px 14px 4px;font-size:15px;text-align:center;min-height:42px">Point at the barcode on the Topller tag</div>
+ <div id="ssCnt" style="color:#5FD08F;font-size:30px;font-weight:800">0 pcs</div>
+ <div style="display:flex;gap:8px;margin:10px 14px;width:calc(100% - 28px);max-width:500px"><input id="ssType" inputmode="numeric" placeholder="Or type tag no." style="flex:1;min-height:46px;border-radius:10px;border:0;padding:0 12px;font-size:16px"><button id="ssAdd" class="btn" style="margin:0;background:#fff;color:#111">Add</button></div>
+ <button id="ssDone" class="btn" style="background:#5FD08F;color:#08311b;min-width:220px;font-weight:700">Done</button>`;
+ document.body.appendChild(ov);const vid=ov.querySelector('video');let stream=null,stop=false,last='',lastT=0;
+ const end=()=>{stop=true;if(stream)stream.getTracks().forEach(t=>t.stop());ov.remove();};
+ const st=ov.querySelector('#ssSt'),cnt=ov.querySelector('#ssCnt');
+ const hit=code=>{code=String(code||'').trim();if(!code)return;const now=Date.now();if(code===last&&now-lastT<1800)return;last=code;lastT=now;try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}exBeep();const r=onCode(code);cnt.textContent=r.n+' pcs';st.textContent='✓ '+code+(r.label?' · '+r.label:'')+' — scan the next piece';};
+ ov.querySelector('#ssDone').onclick=()=>{end();status&&status('done');};
+ ov.querySelector('#ssAdd').onclick=()=>{const i=ov.querySelector('#ssType');const v=i.value.replace(/\D/g,'');if(v){last='';hit(v);i.value='';}};
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});vid.srcObject=stream;await vid.play();}
+ catch(e){st.textContent='Camera not allowed. Allow the camera for this site, or type the tag no. below.';return;}
+ const F=['code_128','ean_13','ean_8','code_39','upc_a','itf','qr_code'];let det=null;
+ try{if('BarcodeDetector' in window){const f=await BarcodeDetector.getSupportedFormats();const use=F.filter(x=>f.includes(x));if(use.includes('code_128'))det=new BarcodeDetector({formats:use});}}catch(e){}
+ let zr=null;if(!det){try{await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');const Z=window.ZXing;const h=new Map();
+   h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.CODE_39,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.ITF]);h.set(Z.DecodeHintType.TRY_HARDER,true);
+   zr=new Z.MultiFormatReader();zr.setHints(h);}catch(e){st.textContent='Scanner could not load (no internet?). Type the tag no. below.';return;}}
+ const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+ const tick=async()=>{if(stop)return;
+  try{if(det){const r=await det.detect(vid);if(r&&r.length)hit(r[0].rawValue);}
+   else if(vid.videoWidth){const vw=vid.videoWidth,vh=vid.videoHeight;const sx=Math.round(vw*0.06),sy=Math.round(vh*0.28),sw=vw-2*sx,sh=Math.round(vh*0.44);const w=Math.min(960,sw),h=Math.round(sh*w/sw);
+    cv.width=w;cv.height=h;cx.drawImage(vid,sx,sy,sw,sh,0,0,w,h);const Z=window.ZXing;
+    try{const res=zr.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))));if(res)hit(res.getText());}catch(e){}}}catch(e){}
+  setTimeout(tick,det?150:220);};tick();}
+/* read the shop's Excel: Logic "Closing Stock - Item Wise" (item code = Topller barcode) or a design × size sheet */
+async function ssReadExcel(file){await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+ const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const out={rows:[],from:null,to:null,kind:''};
+ const dm=s=>{const m=String(s||'').match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):null;};
+ for(const nm of wb.SheetNames){const A=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:null});
+  for(let i=0;i<Math.min(A.length,30);i++){const t=(A[i]||[]).map(v=>SSU(v));const per=t.find(v=>/FROM\s+\d/.test(v));if(per&&!out.from){const m=per.match(/FROM\s+(\S+)\s+TO\s+(\S+)/);if(m){out.from=dm(m[1]);out.to=dm(m[2]);}}
+   const ci=t.findIndex(v=>v==='ITEM CODE'||v==='BARCODE'||v==='BAR CODE'||v==='ITEMCODE');
+   const cl=t.findIndex(v=>/^CLOSING( STOCK| QTY|)$/.test(v)||v==='CLOSING STOCK'||v==='STOCK'||v==='QTY'||v==='BALANCE');
+   if(ci>=0&&cl>=0){const sale=t.findIndex(v=>/^SALE(-1| QTY|S|)$/.test(v)),sret=t.findIndex(v=>/^SALE RETURN/.test(v)),net=t.findIndex(v=>/^NET SALE(-1| QTY|)$/.test(v)),
+     op=t.findIndex(v=>/^OPENING( STOCK)?(-1)?$/.test(v)),pu=t.findIndex(v=>/^PURCHASE(-1)?$/.test(v));out.kind='code';
+    const soldOf=r=>net>=0?Math.max(0,+r[net]||0):(op>=0&&pu>=0)?Math.max(0,(+r[op]||0)+(+r[pu]||0)-(+r[cl]||0)):Math.max(0,(sale>=0?+r[sale]||0:0)-(sret>=0?+r[sret]||0:0));
+    for(let j=i+1;j<A.length;j++){const r=A[j]||[];const code=String(r[ci]==null?'':r[ci]).trim().replace(/\.0+$/,'');if(!/^\d{1,14}$/.test(code))continue;
+     out.rows.push({code,stock:Math.max(0,+r[cl]||0),sold:soldOf(r),name:String(r[t.indexOf('ITEM NAME')]||'')});}
+    return out;}
+   const iname=t.indexOf('ITEM NAME');const sz=t.map((v,k)=>/^\d{2}$/.test(v)?k:-1).filter(k=>k>=0);
+   if(iname>=0&&sz.length>=3){out.kind='matrix';
+    for(let j=i+1;j<A.length;j++){const r=A[j]||[];const nmv=SSU(r[iname]);const m=nmv.match(/^(\d{3,5})(?:-([A-Z]+))?\s+(.+)$/);if(!m)continue;
+     sz.forEach(k=>{const q=+r[k]||0;if(q>0)out.rows.push({style:m[1],sfx:m[2]||'',shade:m[3].trim(),size:t[k],stock:q,sold:0});});}
+    return out;}}}
+ return out;}
+const SS_SFX={SMF:'SMART FIT',BC:'BOOTCUT',SK:'SKINNY FIT',RF:'RELAXED FIT',CF:'COMFORT FIT'};
+async function ssLookup(codes){const M={};const U=[...new Set(codes)];for(let i=0;i<U.length;i+=1000){const {data,error}=await SB.rpc('bc_lookup',{p_codes:U.slice(i,i+1000)});if(error)throw error;(data||[]).forEach(r=>{M[r.code]=r;});}return M;}
+/* turn scanned codes / Excel rows into a draft for review */
+async function ssBuildDraft(src,rows,meta){const items={},unm={};
+ if(src==='scan'||meta.kind==='code'){const M=await ssLookup(rows.map(r=>r.code));
+  rows.forEach(r=>{const b=M[r.code];if(!b){unm[r.code]=(unm[r.code]||0)+(r.stock||1);return;}const k=ssKey(b);const o=items[k]||(items[k]={bc:r.code,style:b.style,fit:b.fit||'',shade:b.shade||'',size:String(b.size||''),stock:0,sold:0});o.stock+=r.stock||0;o.sold+=r.sold||0;});}
+ else{rows.forEach(r=>{const fit=SS_SFX[r.sfx]||'';const s=ssStyle(r.style,fit);if(!s){unm[r.style+' '+r.shade+' '+r.size]=(unm[r.style+' '+r.shade+' '+r.size]||0)+r.stock;return;}
+  const k=ssKey({style:s.style,fit:s.fit,shade:r.shade,size:r.size});const o=items[k]||(items[k]={bc:'',style:s.style,fit:s.fit,shade:r.shade,size:r.size,stock:0,sold:0});o.stock+=r.stock;});}
+ const L=Object.values(items).filter(o=>o.stock>0||o.sold>0);
+ SS.draft={source:src,items:L,unmatched:Object.entries(unm).map(([code,q])=>({code,qty:q})),from:meta.from||null,to:meta.to||null,file:meta.file||null,
+  pcs:L.reduce((a,o)=>a+o.stock,0),sold:L.reduce((a,o)=>a+o.sold,0),designs:new Set(L.map(o=>o.style+'|'+o.fit)).size};}
+VIEWS.rstock=function(){const S=ssShops();
+ if(!SS.pk&&IS_DEALER&&S.length)SS.pk=S[0].party_key;
+ const back=IS_DEALER?'<button class="btn ghost" data-go="rhome" style="align-self:flex-start;padding:7px 12px">‹ Home</button>':'';
+ if(!SS.pk){if(SS.list===null)ssListLoad();const q=SS.q.toLowerCase();const upd={};(SS.list||[]).forEach(r=>upd[r.party_key]=r);
+  const L=S.filter(p=>!q||(p.party+' '+(p.city||'')).toLowerCase().includes(q));
+  return `<div><h1>Shop stock</h1><div class="sub">Upload a shop's stock Excel from its billing software, then reorder what sold out.</div></div>
+  ${SS.load?`<div class="sub" style="color:var(--bad)">${esc(SS.load)}</div>`:''}
+  ${(SS.list||[]).length?`<div class="card"><h2>Updated lately <small>${SS.list.length}</small></h2>${SS.list.slice(0,12).map(r=>`<div class="row click" data-sspk="${esc(r.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(r.party))}${r.city?', '+esc(title(r.city)):''}</div><div class="s">${r.total_pcs} pcs · ${r.source==='scan'?'scanned':'Excel'} ${dmy(String(r.at).slice(0,10))}${r.by_name?' · '+esc(r.by_name):''}</div></div><div class="r">›</div></div>`).join('')}</div>`:''}
+  <input id="ssQ" value="${esc(SS.q)}" placeholder="Search shop or city" style="min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:15px var(--body)">
+  <div class="card">${L.slice(0,40).map(p=>`<div class="row click" data-sspk="${esc(p.party_key)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.party))}</div><div class="s">${esc(title(p.city||''))}${upd[p.party_key]?' · updated '+dmy(String(upd[p.party_key].at).slice(0,10)):' · not updated yet'}</div></div><div class="r">›</div></div>`).join('')||'<div class="sub">No shop found.</div>'}</div>`;}
+ const P=S.find(p=>p.party_key===SS.pk)||PARTIES.find(p=>p.party_key===SS.pk)||{party:SS.pk,city:''};
+ if(SS.snaps===null&&!SS.load){ssLoad(SS.pk);}
+ const head=`${back}${!IS_DEALER?'<button class="btn ghost" data-ss="shops" style="align-self:flex-start;padding:7px 12px">‹ All shops</button>':''}
+  <div><h1>${IS_DEALER?'My Topller stock':esc(title(P.party))}</h1><div class="sub">${IS_DEALER?esc(title(P.party))+(P.city?', '+esc(title(P.city)):''):esc(title(P.city||''))} · see what sold out and reorder</div></div>
+  ${IS_DEALER&&S.length>1?`<select id="ssShop" style="min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:15px var(--body)">${S.map(p=>`<option value="${esc(p.party_key)}" ${p.party_key===SS.pk?'selected':''}>${esc(title(p.party))}${p.city?' · '+esc(title(p.city)):''}</option>`).join('')}</select>`:''}
+  ${SS.msg?`<div class="card" style="border-left:4px solid var(--good)"><div class="s">${esc(SS.msg)}</div></div>`:''}`;
+ if(SS.draft){const d=SS.draft;const by={};d.items.forEach(o=>{const k=o.style+' · '+title(o.fit||'')+' · '+title(o.shade||'');(by[k]=by[k]||[]).push(o);});
+  return `${head}<div class="card"><h2>Check before saving</h2>
+   <div class="row"><div class="main"><div class="t">${d.pcs} Topller pcs in shop · ${d.designs} designs</div><div class="s">${d.source==='scan'?'Scanned now':'From '+esc(d.file||'Excel')}${d.from?' · '+dmy(d.from)+' to '+dmy(d.to):''}${d.source==='excel'&&d.sold?' · '+d.sold+' pcs sold in this period':''}</div></div></div>
+   ${d.unmatched.length?`<div class="row"><div class="main"><div class="t" style="color:var(--warn)">${d.unmatched.reduce((a,u)=>a+u.qty,0)} pcs not matched</div><div class="s">${esc(d.unmatched.slice(0,8).map(u=>u.code).join(', '))}${d.unmatched.length>8?'…':''} · not Topller barcodes, left out</div></div></div>`:''}
+   ${Object.entries(by).slice(0,60).map(([k,L])=>`<div class="row"><div class="main"><div class="t">${esc(k)}</div><div class="s">${L.sort((a,b)=>SZORD(a.size)-SZORD(b.size)).map(o=>esc(o.size)+': '+o.stock+(d.source==='excel'&&o.sold?' (sold '+o.sold+')':'')).join(' · ')}</div></div></div>`).join('')}</div>
+   ${d.source==='scan'?'<button class="btn ghost" data-ss="more" style="width:100%">📷 Scan more pieces</button>':''}
+   <div class="sub" id="ssErr" style="color:var(--bad)"></div>
+   <button class="btn" data-ss="save" style="width:100%;min-height:52px;background:#1f8a4c;color:#fff" ${d.items.length?'':'disabled'}>Save stock · see what to refill</button>
+   <button class="btn ghost" data-ss="cancel" style="width:100%">Cancel</button>`;}
+ const upd=`<div class="card"><h2>Update ${IS_DEALER?'your':'this shop\'s'} stock</h2>
+  <label class="row click" tabindex="0" style="cursor:pointer"><div class="main"><div class="t">📄 Upload Excel from billing software</div><div class="s">Closing stock, item wise, with item code (barcode)</div></div><div class="r">›</div><input type="file" id="ssFile" accept=".xlsx,.xls,.csv" style="display:none"></label></div>`;
+ if(SS.load)return head+`<div class="sub">${esc(SS.load)}</div>`+(SS.load==='Loading…'?'':upd);
+ const A=ssAnalyse();
+ if(!A)return head+`<div class="card"><div class="t">No stock count yet</div><div class="s">Upload the stock Excel from your billing software. The app then shows what sold out, which sizes are missing and what is not selling.</div></div>`+upd;
+ const pickRow=(x,kind)=>{const id=kind+'|'+x.g.style+'|'+x.g.fit+'|'+x.g.shade;const can=x.s&&x.lines.some(l=>l.ok);const on=can&&SS.pick[id]!==false;
+  const okL=x.lines.filter(l=>l.ok),noL=x.lines.filter(l=>!l.ok);
+  return `<div class="row"><div class="main"><div class="t">${esc(x.g.style)} ${esc(title(x.g.fit||''))} · ${esc(title(x.g.shade||''))}</div>
+   <div class="s">${kind==='so'?(x.sold?'Sold '+x.sold+' · ':'')+'none left':'Left: '+esc(x.left.join(', '))+(x.sold?' · sold '+x.sold:'')}</div>
+   <div class="s">${okL.length?'Order: <b>'+esc(ssLineTxt(okL))+'</b>':''}${noL.length?(okL.length?' · ':'')+'<span style="color:var(--muted)">Topller out of stock: '+esc(noL.map(l=>l.size).join(', '))+'</span>':''}</div></div>
+   <div class="r">${can?`<button class="btn ${on?'':'ghost'}" data-sspick="${esc(id)}" style="margin:0;min-width:74px;min-height:42px;padding:0 10px">${on?'Added':'Add'}</button>`:''}</div></div>`;};
+ const sel=[...A.soldOut.map(x=>['so',x]),...A.missing.map(x=>['mi',x])].filter(([k,x])=>x.s&&x.lines.some(l=>l.ok)&&SS.pick[k+'|'+x.g.style+'|'+x.g.fit+'|'+x.g.shade]!==false);
+ const pcs=sel.reduce((a,[k,x])=>a+x.lines.filter(l=>l.ok).reduce((b,l)=>b+l.qty,0),0);
+ return `${head}<div class="tiles"><div class="tile"><span class="k">Topller pcs in shop</span><span class="v">${A.tot}</span><span class="go">${A.cur.source==='scan'?'Scanned':'Excel'} ${dmy(String(A.cur.at).slice(0,10))}</span></div>
+  <div class="tile ${A.soldOut.length?'alert':''}"><span class="k">To refill</span><span class="v">${A.soldOut.length+A.missing.length}</span><span class="go">designs</span></div></div>
+  ${A.soldOut.length?`<div class="card"><h2 style="color:var(--bad)">Sold out — reorder now <small>${A.soldOut.length}</small></h2>${A.soldOut.slice(0,40).map(x=>pickRow(x,'so')).join('')}</div>`:''}
+  ${A.missing.length?`<div class="card"><h2>Sizes missing <small>${A.missing.length}</small></h2>${A.missing.slice(0,40).map(x=>pickRow(x,'mi')).join('')}</div>`:''}
+  ${!A.soldOut.length&&!A.missing.length?`<div class="card"><div class="sub">${!A.hasSales&&!A.prev?'Saved. This file has no sales figures, so the app can only compare with what we sent you. Upload again in 2–4 weeks for better suggestions.':'Nothing sold out. Well stocked ✓'}</div></div>`:''}
+  ${A.slow.length?`<div class="card"><h2>Slow — do not reorder <small>${A.slow.length}</small></h2>${A.slow.slice(0,15).map(x=>`<div class="row"><div class="main"><div class="t">${esc(x.g.style)} ${esc(title(x.g.fit||''))} · ${esc(title(x.g.shade||''))}</div><div class="s">${x.st} pcs · no sale ${A.hasSales?'in this period':'since last count'}${IS_DEALER?' · ask your agent about exchange':''}</div></div></div>`).join('')}</div>`:''}
+  ${pcs?`<button class="btn" data-ss="order" style="width:100%;min-height:54px;background:#1f8a4c;color:#fff;font-size:16px">🛒 Add ${pcs} pcs to order</button><div class="sub">You can change sizes and pieces before sending.</div>`:''}
+  ${upd}`;};
+function bindRstock(){const V=document.getElementById('view');if(!V)return;
+ const q=document.getElementById('ssQ');if(q)q.oninput=()=>{SS.q=q.value;const p=q.selectionStart;go('rstock');const n=document.getElementById('ssQ');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}};
+ V.querySelectorAll('[data-sspk]').forEach(b=>b.onclick=()=>{SS.pk=b.dataset.sspk;SS.snaps=null;SS.load='';SS.draft=null;SS.msg='';go('rstock');});
+ const sh=document.getElementById('ssShop');if(sh)sh.onchange=()=>{SS.pk=sh.value;SS.snaps=null;SS.load='';SS.draft=null;SS.msg='';go('rstock');};
+ V.querySelectorAll('[data-sspick]').forEach(b=>b.onclick=()=>{const id=b.dataset.sspick;SS.pick[id]=SS.pick[id]===false;go('rstock');});
+ const f=document.getElementById('ssFile');if(f)f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;SS.msg='';SS.load='Reading '+file.name+'…';go('rstock');
+  try{const x=await ssReadExcel(file);if(!x.rows.length)throw new Error('Could not find Topller items in this file. Use the closing stock report, item wise, with the item code column.');
+   await ssBuildDraft('excel',x.rows,{kind:x.kind,from:x.from,to:x.to,file:file.name});SS.load='';}catch(e){SS.load='';SS.msg='';SS.draft=null;alert(e.message||String(e));}go('rstock');};
+ V.querySelectorAll('[data-ss]').forEach(b=>b.onclick=async()=>{const a=b.dataset.ss;
+  if(a==='shops'){SS.pk=null;SS.snaps=null;SS.draft=null;SS.msg='';SS.list=null;go('rstock');}
+  if(a==='cancel'){SS.draft=null;go('rstock');}
+  if(a==='scan'||a==='more'){const C=a==='more'&&SS.draft&&SS.draft.codes?SS.draft.codes:{};let n=Object.values(C).reduce((x,y)=>x+y,0);
+   ssScan(code=>{C[code]=(C[code]||0)+1;n++;return {n};},async()=>{if(!n)return;SS.load='Matching '+n+' pcs…';go('rstock');
+    try{await ssBuildDraft('scan',Object.entries(C).map(([code,q])=>({code,stock:q})),{});SS.draft.codes=C;}catch(e){alert(e.message||String(e));}SS.load='';go('rstock');});}
+  if(a==='save'){const d=SS.draft;b.disabled=true;b.textContent='Saving…';
+   const {error}=await SB.rpc('shop_stock_save',{p_party_key:SS.pk,p_source:d.source,p_items:d.items.map(o=>({bc:o.bc,style:o.style,fit:o.fit,shade:o.shade,size:o.size,stock:o.stock,sold:o.sold})),p_unmatched:d.unmatched,p_from:d.from,p_to:d.to,p_file:d.file});
+   if(error){const e=document.getElementById('ssErr');if(e)e.textContent=error.message+(/function|shop_stock/.test(error.message)?' (run 49_shop_stock.sql)':'');b.disabled=false;b.textContent='Save stock · see what to refill';return;}
+   SS.draft=null;SS.msg='Stock saved ✓ '+d.pcs+' pcs.';SS.snaps=null;SS.list=null;ssLoad(SS.pk);}
+  if(a==='order'){const A=ssAnalyse();if(!A)return;const P=PARTIES.find(p=>p.party_key===SS.pk);if(!P){alert('This shop is not in your order list.');return;}
+   if(BK.party&&BK.party.party_key!==P.party_key&&Object.keys(BK.lines).length&&!confirm('Your cart has items for another shop. Clear it and start this order?'))return;
+   if(!BK.party||BK.party.party_key!==P.party_key){BK.lines={};}BK.party=P;BK.done=null;let added=0;
+   [...A.soldOut.map(x=>['so',x]),...A.missing.map(x=>['mi',x])].forEach(([k,x])=>{if(!x.s||SS.pick[k+'|'+x.g.style+'|'+x.g.fit+'|'+x.g.shade]===false)return;
+    const sn=Object.keys(x.s.shades).find(c=>SSU(c)===SSU(x.g.shade));if(!sn)return;
+    x.lines.filter(l=>l.ok).forEach(l=>{const key=lineKey(x.s,sn,l.size);const o=BK.lines[key]||(BK.lines[key]={skey:x.s.key,style:x.s.style,fit:x.s.fit,shade:sn,size:l.size,mrp:x.s.mrp,qty:0});o.qty+=l.qty;added+=l.qty;});});
+   if(!added){alert('Nothing available to order right now.');return;}
+   go('book');setTimeout(()=>{try{openReview();}catch(e){}},50);}
+ });}
+
 function ordCanEdit(o){return ['new','approval'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
 function ordEdit(o){const P=PARTIES.find(p=>p.party_key===o.party_key)||{party_key:o.party_key,party:o.party,city:o.city,state:o.state};
  BK.party=P;BK.lines={};(o.order_lines||[]).forEach(l=>{const up=x=>String(x||'').toUpperCase();const s=STYLES[l.style+'|'+l.fit]||STYLE_LIST.find(x=>up(x.style)===up(l.style)&&up(x.fit)===up(l.fit))||{key:l.style+'|'+l.fit,style:l.style,fit:l.fit,mrp:l.mrp};
@@ -2901,6 +3079,7 @@ const TOOL_LIST=[
  ['retailers','Shop logins','Topller 2.0 app for shops',['owner','office','accounts']],
  ['staff','Agent staff logins','Logins for agents\' staff',['owner','office']],
  ['cheques','Cheques','Collected cheques: cleared, bounced, settings',['owner','office','accounts']],
+ ['rstock','Shop stock','Upload a shop\'s stock Excel, see what to refill',['owner','office','accounts']],
  ['tset','Settings','Approval rule, costs, commission',['owner','accounts']]];
 Object.assign(VIEWS,{
 tools(){if(APPR===null)loadAppr().then(()=>{if(location.hash==='#tools')go('tools');});
@@ -3727,6 +3906,7 @@ rhome(){const S=myShops();const tot=parties.reduce((a,p)=>a+p.bal,0),late=partie
   <div class="row click" data-rgo="pay" tabindex="0"><div class="main"><div class="t">⏰ Pending payments</div><div class="s">Which bill is pending and when to pay</div></div><div class="r">›</div></div>
   <div class="row click" data-rgo="bills" tabindex="0"><div class="main"><div class="t">🧾 All your bills</div><div class="s">Open or send any bill</div></div><div class="r">›</div></div>
   <div class="row click" data-go="mydisp" tabindex="0"><div class="main"><div class="t">🚚 Parcel details</div><div class="s">${lastP?'Last: LR '+esc(lastP.lr)+(lastP.transport?' · '+esc(title(lastP.transport)):'')+' · '+dmy(lastP.dt):'LR number, transport, bill and PT file'}</div></div><div class="r">›</div></div>
+  <div class="row click" data-go="rstock" tabindex="0"><div class="main"><div class="t">📦 My stock & refill</div><div class="s">Upload your stock Excel · see what sold out</div></div><div class="r">›</div></div>
   <div class="row click" data-rgo="tips" tabindex="0"><div class="main"><div class="t">💡 What to buy?</div><div class="s">Designs and colours picked for your shop</div></div><div class="r">›</div></div>
   <div class="row click" data-go="rhelp" tabindex="0"><div class="main"><div class="t">💬 Complaint box</div><div class="s">Any problem? Tell us here</div></div><div class="r">›</div></div></div>
  <button class="btn" data-go="book" style="width:100%;min-height:56px;font-size:17px">🛒 Order now · scan or choose designs</button>
