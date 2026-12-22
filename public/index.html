@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=116;
+const APP_V=117;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -538,8 +538,8 @@ if(CATALOG&&CATALOG.rows){const ix=c=>CATALOG.cols.indexOf(c);CATALOG.rows.forEa
   sz.forEach(z=>{if(!(z in m))m[z]=0;});if(+r[ix('prod')]){(s.prod=s.prod||{})[shd]=r[ix('due')]||'';}if(ix('master')>=0&&+r[ix('master')])(s.master=s.master||{})[shd]=1;});}
 if(CATALOG&&CATALOG.rows&&CATALOG.cols.includes('cdt')){const ix=c=>CATALOG.cols.indexOf(c);CATALOG.rows.forEach(r=>{const s=STYLES[r[ix('style')]+'|'+(r[ix('fit')]||'')];const c=r[ix('cdt')];if(s&&c&&(!s.cdt||String(c)>String(s.cdt)))s.cdt=String(c);});}
 /* extra sizes for booking (owner's request): these designs can be booked up to size 50 */
-const EXTRA_SIZES={'8348|RELAXED FIT':['28','30','32','34','36','38','40','42','44','46','48','50'],'9355|RELAXED FIT':['28','30','32','34','36','38','40','42','44','46','48','50']};
-Object.values(STYLES).forEach(s=>{const x=EXTRA_SIZES[String(s.style).trim().replace(/\.$/,'')+'|'+String(s.fit||'').trim().toUpperCase()];if(!x)return;Object.values(s.shades).forEach(m=>x.forEach(z=>{if(!(z in m))m[z]=0;}));});
+window.EXTRA_SIZES={'8348|RELAXED FIT':['28','30','32','34','36','38','40','42','44','46','48','50'],'9355|RELAXED FIT':['28','30','32','34','36','38','40','42','44','46','48','50']};
+Object.values(STYLES).forEach(s=>{const x=window.EXTRA_SIZES[String(s.style).trim().replace(/\.$/,'')+'|'+String(s.fit||'').trim().toUpperCase()];if(!x)return;Object.values(s.shades).forEach(m=>x.forEach(z=>{if(!(z in m))m[z]=0;}));});
 Object.values(STYLES).forEach(s=>{s.status=s.pcs>0?'stock':'order';});
 const STYLE_LIST=Object.values(STYLES).sort((a,b)=>({stock:0,prod:1,order:2}[a.status]-{stock:0,prod:1,order:2}[b.status])||b.pcs-a.pcs||String(a.style).localeCompare(String(b.style),'en',{numeric:true}));
 const ST_LBL={stock:['In stock','p-good'],order:['To order','p-muted']};
@@ -985,7 +985,7 @@ function exReview(){const sh=document.getElementById('sheet');const t=exTot();if
 function exItemSheet(it){const s=exStyle(it);const fit=s?s.fit:it.fit,style=s?s.style:it.style,shade=it.shade,mrp=s?s.mrp:0;const k=exKey(style,fit,shade);
  const g=EXL.lines[k]||(EXL.lines[k]={k,style,fit,shade,mrp,q:{},at:Date.now(),run:0});g.at=Date.now();
  const runs=SET_RUNS(fit);const sh=document.getElementById('sheet');const ph=photoOf(style,shade);
- const draw=()=>{const run=runs[g.run]||runs[0];const sets=Math.min(...run.map(z=>g.q[z]||0));const szs=[...new Set([...STD_SIZES.slice(0,9),...Object.keys(g.q)])].sort((a,b)=>SZORD(a)-SZORD(b));const pcs=Object.values(g.q).reduce((a,b)=>a+b,0);
+ const draw=()=>{const run=runs[g.run]||runs[0];const sets=Math.min(...run.map(z=>g.q[z]||0));const szs=[...new Set([...exStdSizes(style,fit),...Object.keys(g.q)])].sort((a,b)=>SZORD(a)-SZORD(b));const pcs=Object.values(g.q).reduce((a,b)=>a+b,0);
   sh.innerHTML=`<div style="display:flex;gap:12px;align-items:center">${ph?`<img src="${esc(ph)}" alt="" style="width:72px;height:92px;object-fit:cover;border-radius:8px">`:''}<div><h2 style="margin:0">${esc(style)} · ${esc(title(fit))}</h2><div class="sub">Colour ${shNo(shade)?esc(shNo(shade))+' · ':''}${esc(title(shade))}${mrp?' · MRP ₹'+num(mrp):''}</div>${s?'':'<div class="s" style="color:var(--warn)">Design not found in the catalogue; it will still be booked.</div>'}</div></div>
   <div class="seg" style="margin-top:10px">${runs.map((r,i)=>`<button data-exrun="${i}" aria-pressed="${i===(g.run||0)}">${r[0]}-${r[r.length-1]}</button>`).join('')}</div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0"><button class="btn ghost" data-exset="-1" style="min-width:64px;font-size:22px">−</button><div style="text-align:center"><div style="font-size:28px;font-weight:700">${sets} set${sets===1?'':'s'}</div><div class="s">${run.join(', ')} · 1 pc each</div></div><button class="btn" data-exset="1" style="min-width:64px;font-size:22px">+</button></div>
@@ -1029,7 +1029,7 @@ function exDesignSheet(it){const s=exStyle(it);if(!s){EXL.msg='Design '+it.style
  const inCart=(c,z)=>((EXL.lines[gk(c)]||{q:{}}).q[z]||0);
  const over=c=>{const j=jc(c);if(!j)return [];const q=(EXL.lines[gk(c)]||{q:{}}).q;if(st.d.masked)return Object.keys(q).filter(z=>q[z]>0&&!((+(j.free[z]||0))>0));return Object.keys(q).filter(z=>inCart(c,z)>(+(j.free[z]||0)));};
  const SETS=()=>exFitDefault(fit);
- const xSizes=()=>{const u=new Set();SETS().forEach(o=>Object.keys(o).forEach(z=>u.add(z)));let L=[...u];if(st.more)L=[...new Set([...L,...STD_SIZES.slice(0,9)])];return L.sort((a,b)=>SZORD(a)-SZORD(b));};
+ const xSizes=()=>{const u=new Set();SETS().forEach(o=>Object.keys(o).forEach(z=>u.add(z)));let L=[...u];if(st.more||(window.EXTRA_SIZES||{})[String(style).trim()+'|'+String(fit).trim().toUpperCase()])L=[...new Set([...L,...exStdSizes(style,fit)])];return L.sort((a,b)=>SZORD(a)-SZORD(b));};
  const sizesTxt=q=>Object.entries(q).filter(([,v])=>v>0).sort((a,b)=>SZORD(a[0])-SZORD(b[0])).map(([z,v])=>z+'×'+v).join(' ');
  const draw=()=>{const sel=st.sel;const R=SETS();
   const lines=cols.filter(c=>EXL.lines[gk(c)]&&exPcs(EXL.lines[gk(c)].q)>0);const tot=lines.reduce((a,c)=>a+exPcs(EXL.lines[gk(c)].q),0);
@@ -1050,7 +1050,7 @@ function exDesignSheet(it){const s=exStyle(it);if(!s){EXL.msg='Design '+it.style
     return `<div class="row"><div class="main"><div class="t">${esc(shNo(c)||'')} ${esc(title(c))}</div><div class="s">${esc([sx.join(', '),xx.join(' ')].filter(Boolean).join(', ')||'sizes typed')}</div><div class="s" style="font-size:11px">${esc(sizesTxt(g.q))}</div></div><div class="r"><b>${exPcs(g.q)} pcs</b></div></div>`;}).join('')||'<div class="sub">Nothing added for this design yet.</div>'}
   ${lines.length?`<div class="row"><div class="main"><b>Total</b></div><div class="r"><b>${tot} pcs${mrp?' · '+inr(tot*mrp):''}</b></div></div>`:''}</div>
   ${warn.length?`<div class="sub" style="color:var(--warn)">Not in the open job card: ${esc(warn.join(' · '))}. That's fine: it goes into the next production.</div>`:''}
-  ${sel.length===1?`<details><summary style="font-weight:600;padding:4px 0">Type sizes for ${esc(shNo(sel[0])||title(sel[0]))}</summary><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${[...new Set([...STD_SIZES.slice(0,9),...Object.keys(G(sel[0]).q)])].sort((a,b)=>SZORD(a)-SZORD(b)).map(z=>`<label style="display:flex;flex-direction:column;font-size:12px;text-align:center">${esc(z)}<input data-exz="${esc(z)}" inputmode="numeric" value="${G(sel[0]).q[z]||''}" style="min-height:38px;text-align:center"></label>`).join('')}</div></details>`:''}
+  ${sel.length===1?`<details><summary style="font-weight:600;padding:4px 0">Type sizes for ${esc(shNo(sel[0])||title(sel[0]))}</summary><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${[...new Set([...exStdSizes(style,fit),...Object.keys(G(sel[0]).q)])].sort((a,b)=>SZORD(a)-SZORD(b)).map(z=>`<label style="display:flex;flex-direction:column;font-size:12px;text-align:center">${esc(z)}<input data-exz="${esc(z)}" inputmode="numeric" value="${G(sel[0]).q[z]||''}" style="min-height:38px;text-align:center"></label>`).join('')}</div></details>`:''}
   <button class="btn" id="exDone" style="width:100%;margin-top:6px;min-height:56px;font-size:17px">📷 Done · scan next design</button><button class="btn ghost" id="exDone2" style="width:100%">Done · see order</button>${lines.length?'<button class="btn ghost" id="exDelD" style="width:100%;color:#a32d2d;border-color:#f09595">🗑 Wrong design? Remove it from the order</button>':''}`;
   const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}};
   sh.querySelectorAll('[data-exc]').forEach(b=>b.onclick=()=>{const c=b.dataset.exc;st.hint=false;st.sel=st.sel.includes(c)?st.sel.filter(x=>x!==c):st.sel.concat(c);draw();});
@@ -1519,6 +1519,7 @@ function openExpoSummary(){const L=(OR.list||[]).filter(o=>o.event&&o.status!=='
 /* ---------- ORDER FORM (image like the printed Topller order form) ---------- */
 const LOGO=new Image();LOGO.src='logo-wordmark.png';
 const STD_SIZES=['28','30','32','34','36','38','40','42','44','46','48','50'];
+function exStdSizes(style,fit){const x=(window.EXTRA_SIZES||{})[String(style||'').trim().replace(/\.$/,'')+'|'+String(fit||'').trim().toUpperCase()];return x||STD_SIZES.slice(0,9);}
 function orderSummary(o){const pcs=(o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0),mrp=(o.lines||[]).reduce((a,l)=>a+(+l.qty||0)*(+l.mrp||0),0);
  return `*Topller order ${o.no}*\n${title(o.party)}${o.city?', '+title(o.city):''}\n${pcs} pcs`+`\nBooked by ${title(o.by||'')}`+(o.remarks?`\nRemarks: ${o.remarks}`:'');}
 async function orderFormBlob(o){
