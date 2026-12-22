@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=115;
+const APP_V=116;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -537,6 +537,9 @@ if(CATALOG&&CATALOG.rows){const ix=c=>CATALOG.cols.indexOf(c);CATALOG.rows.forEa
   const sz=String(r[ix('sizes')]||'').split(',').map(x=>x.trim()).filter(Boolean);const m=s.shades[shd]||(s.shades[shd]={});
   sz.forEach(z=>{if(!(z in m))m[z]=0;});if(+r[ix('prod')]){(s.prod=s.prod||{})[shd]=r[ix('due')]||'';}if(ix('master')>=0&&+r[ix('master')])(s.master=s.master||{})[shd]=1;});}
 if(CATALOG&&CATALOG.rows&&CATALOG.cols.includes('cdt')){const ix=c=>CATALOG.cols.indexOf(c);CATALOG.rows.forEach(r=>{const s=STYLES[r[ix('style')]+'|'+(r[ix('fit')]||'')];const c=r[ix('cdt')];if(s&&c&&(!s.cdt||String(c)>String(s.cdt)))s.cdt=String(c);});}
+/* extra sizes for booking (owner's request): these designs can be booked up to size 50 */
+const EXTRA_SIZES={'8348|RELAXED FIT':['28','30','32','34','36','38','40','42','44','46','48','50'],'9355|RELAXED FIT':['28','30','32','34','36','38','40','42','44','46','48','50']};
+Object.values(STYLES).forEach(s=>{const x=EXTRA_SIZES[String(s.style).trim().replace(/\.$/,'')+'|'+String(s.fit||'').trim().toUpperCase()];if(!x)return;Object.values(s.shades).forEach(m=>x.forEach(z=>{if(!(z in m))m[z]=0;}));});
 Object.values(STYLES).forEach(s=>{s.status=s.pcs>0?'stock':'order';});
 const STYLE_LIST=Object.values(STYLES).sort((a,b)=>({stock:0,prod:1,order:2}[a.status]-{stock:0,prod:1,order:2}[b.status])||b.pcs-a.pcs||String(a.style).localeCompare(String(b.style),'en',{numeric:true}));
 const ST_LBL={stock:['In stock','p-good'],order:['To order','p-muted']};
