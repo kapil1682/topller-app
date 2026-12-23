@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=118;
+const APP_V=119;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -432,7 +432,7 @@ function barsSVG(data,{h=150,fmt=inr,hi=-1,color='var(--accent)'}={}){
 let CURV=null,IN_BOOT=true;
 function go(k,fromPop){try{if(!fromPop&&CURV&&k!==CURV&&!IN_BOOT)history.pushState({tp:'v',k},'','#'+k);else history.replaceState({tp:'v',k},'','#'+k);}catch(e){}CURV=k;nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));
  /* same fabric-order step re-drawn (after a tap or a typed value): stay where the user was instead of jumping to the top */
- const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack','cheques','rstock'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
+ const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack','cheques','rstock','payreq'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
  V.innerHTML=VIEWS[k]();V.dataset.sig=fsig();
  if(keep){V.scrollTop=vs;window.scrollTo(0,ws);}else V.scrollTop=0;bind(k);
  if(keep&&aid){const el=document.getElementById(aid);if(el&&el.focus&&/INPUT|TEXTAREA/.test(el.tagName)){try{el.focus({preventScroll:true});}catch(e){}}}}
@@ -464,7 +464,7 @@ home(){const lbl=sales.map(r=>[MON[+r.ym.slice(5,7)-1],r.amt]);const best=lbl.re
   <button class="tile alert" data-tile="90"><span class="k">Overdue 90+ days</span><span class="v">${inr(od90)}</span><span class="n">${inr(od365)} over 1 year</span><span class="go">See parties ›</span></button>
  </div>
  ${BANK?bankHomeCard():''}
- ${CRED?credHomeCard():''}
+ ${prqHomeCard()}${CRED?credHomeCard():''}
  <div class="card"><h2>Monthly sales <small>before GST</small></h2>${barsSVG(lbl,{hi:best,fmt:v=>(v/1e5).toFixed(0)+'L'})}</div>
  <div class="card"><h2>Monthly collections</h2>${barsSVG(rcpt.map(r=>[MON[+r.ym.slice(5,7)-1],r.amt]),{fmt:v=>(v/1e5).toFixed(0)+'L',color:'var(--good)'})}${pdc?`<div class="sub">Plus post-dated cheques entered for later months: ${inr(pdc)}</div>`:''}</div>
  <div class="card"><h2>Where the money is stuck <small>by bill age</small></h2>
@@ -1447,7 +1447,7 @@ async function exPrintTags(btn,mode){const bt=btn.textContent;btn.disabled=true;
  ${Array.from({length:Math.ceil(keys.length/32)},(_,p)=>`<div class="pg">${keys.slice(p*32,p*32+32).map(tag).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
  const H=mode==='roll'?htmlRoll:mode==='plain'?htmlPlain:html;const w=window.open('','_blank');if(w){w.document.write(H);w.document.close();}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([H],{type:'text/html'}));a.download=mode?'Topller-QR-labels-38x38.html':'Topller-QR-tags.html';a.click();}
  btn.disabled=false;btn.textContent=bt;}
-function bindExpoTags(k){svSearchBind();if(k==='rstock')bindRstock();if(k==='staff')bindStaff();if(k==='cheques')bindCheques();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
+function bindExpoTags(k){svSearchBind();if(k==='rstock')bindRstock();if(k==='payreq')bindPayreq();if(k==='staff')bindStaff();if(k==='cheques')bindCheques();{const b=document.getElementById('dlOrdXl');if(b)b.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const rows=[['Order no','Date','Status','Design','Fit','Shade','Size','Pcs','MRP','Value at MRP']];
   (OR.list||[]).filter(o=>o.status!=='cancelled').forEach(o=>(o.order_lines||[]).forEach(l=>rows.push([o.order_no,new Date(o.created_at).toLocaleDateString('en-IN'),title(o.status||''),l.style,title(l.fit||''),title(l.shade||''),l.size,l.qty,l.mrp,(+l.qty||0)*(+l.mrp||0)])));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='My-Topller-orders.csv';a.click();};}if(k==='agsum')bindAgsum();{const st=document.getElementById('bkStopEd');if(st)st.onclick=()=>{BK.editing=null;BK.lines={};BK.remarks='';BK.party=null;go('orders');};}if(k==='shopview')bindShopView();{const sv=document.getElementById('bkSV');if(sv)sv.onclick=()=>{if(BK.party)shopView(BK.party.party_key);};}if(k==='extrack')bindXT();if(k==='exhibits')bindExhibits();if(k==='fitsets')bindFitSets();if(k==='ptargets')bindPTargets();if(k!=='expotags')return;const g=x=>document.getElementById(x);
  {const q=g('extq');if(q)q.oninput=()=>{EXT.q=q.value;const p=q.selectionStart;go('expotags');const n=g('extq');n.focus();try{n.setSelectionRange(p,p);}catch(e){}};}
@@ -2152,7 +2152,7 @@ function credHomeCard(){const c=credSum();
 VIEWS.cred=function(){if(!CRED)return '<div class="sub">Creditors not loaded yet.</div>';const c=credSum();const q=CR.q.trim().toUpperCase();
  const ages=[[0,30],[31,60],[61,90],[91,180],[181,99999]].map(([a,b])=>[a,b,c.sup.reduce((t,s)=>t+s.items.filter(i=>i.amt>0&&i.age>=a&&i.age<=b).reduce((x,i)=>x+i.amt,0),0)]);
  const L=c.sup.filter(s=>(!q||(s.name+' '+s.city).toUpperCase().includes(q))&&(CR.f==='all'||(CR.f==='over'?s.over>0:s.bal<0))).sort((a,b)=>b.over-a.over||b.bal-a.bal);
- return `<button class="btn ghost" data-go="home">‹ Back</button><div><h1>Creditors</h1><div class="sub">What Topller owes suppliers, from Pratham accounts as of ${dmy(M.asOf)}.</div></div>
+ return `<button class="btn ghost" data-go="home">‹ Back</button><div><h1>Creditors</h1><button class="btn" data-go="payreq" style="margin:6px 0">Payment requests · approval</button><div class="sub">What Topller owes suppliers, from Pratham accounts as of ${dmy(M.asOf)}.</div></div>
  <div class="tiles"><div class="tile"><span class="k">Total payable</span><span class="v">${inr(c.tot)}</span><span class="n">${c.sup.length} suppliers</span></div>
   <div class="tile alert"><span class="k">Past due date</span><span class="v">${inr(c.over)}</span><span class="n">${c.sup.filter(s=>s.over>0).length} suppliers</span></div></div>
  <div class="card"><h2>By bill age</h2>${ages.map(([a,b,v])=>`<div class="row"><div class="main"><div class="t">${b>9999?'Over '+(a-1):a+'–'+b} days</div></div><div class="r"><b>${inr(v)}</b></div></div>`).join('')}</div>
@@ -2747,6 +2747,116 @@ function bindRstock(){const V=document.getElementById('view');if(!V)return;
     x.lines.filter(l=>l.ok).forEach(l=>{const key=lineKey(x.s,sn,l.size);const o=BK.lines[key]||(BK.lines[key]={skey:x.s.key,style:x.s.style,fit:x.s.fit,shade:sn,size:l.size,mrp:x.s.mrp,qty:0});o.qty+=l.qty;added+=l.qty;});});
    if(!added){alert('Nothing available to order right now.');return;}
    go('book');setTimeout(()=>{try{openReview();}catch(e){}},50);}
+ });}
+/* ================= PAYMENTS TO CREDITORS · OWNER APPROVAL (v119) =================
+   accounts ticks supplier bills -> request -> ONLY the owner approves bill by bill / holds a supplier
+   -> accounts pays only the approved bills and enters the UTR. Data: pay_requests / pay_request_lines (51_pay_requests.sql) */
+const PRQ={list:null,lines:{},load:'',mode:'list',id:null,sel:{},open:{},ok:{},hold:{},q:'',note:'',onote:'',msg:'',err:''};
+const prqCan=()=>['owner','accounts','office'].includes(OPTS.role);
+const prqOwner=()=>OPTS.role==='owner';
+async function prqLoad(){PRQ.load='Loading…';try{
+  const {data,error}=await SB.from('pay_requests').select('*').order('id',{ascending:false}).limit(60);if(error)throw error;
+  PRQ.list=data||[];const ids=PRQ.list.filter(r=>r.status!=='cancelled').map(r=>r.id);PRQ.lines={};
+  if(ids.length){const {data:L,error:e2}=await SB.from('pay_request_lines').select('*').in('req_id',ids).order('id');if(e2)throw e2;(L||[]).forEach(l=>{(PRQ.lines[l.req_id]=PRQ.lines[l.req_id]||[]).push(l);});}
+  PRQ.err='';}catch(e){PRQ.list=PRQ.list||[];PRQ.err=(e.message||String(e))+(/relation|pay_requests/.test(e.message||'')?' (run 51_pay_requests.sql)':'');}
+ PRQ.load='';if(CURV==='payreq'||CURV==='home')go(CURV);}
+const prqBusy=()=>{const S=new Set();(PRQ.list||[]).filter(r=>r.status==='pending'||r.status==='decided').forEach(r=>(PRQ.lines[r.id]||[]).forEach(l=>{if(!l.paid&&(r.status==='pending'||l.decision==='ok'))S.add(l.pk+'|'+l.doc);}));return S;};
+const prqStat={pending:['Waiting for Kapil','var(--warn)'],decided:['Approved · to pay','var(--good)'],paid:['Paid','var(--good)'],cancelled:['Cancelled','var(--muted)']};
+function prqHomeCard(){if(!prqCan())return '';if(!PRQ.list){if(!PRQ.load)setTimeout(prqLoad,0);return '';}const w=PRQ.list.filter(r=>r.status==='pending'),d=PRQ.list.filter(r=>r.status==='decided');if(!w.length&&!d.length)return '';
+ const sum=a=>a.reduce((x,r)=>x+(+r.total||0),0),sumA=a=>a.reduce((x,r)=>x+(+r.approved||0),0);
+ return `<div class="card" style="border-left:4px solid var(--warn)"><h2>Payments to creditors</h2>
+  ${w.length?`<div class="row click" data-go="payreq"><div class="main"><div class="t">${prqOwner()?'Waiting for your approval':'Waiting for Kapil'}</div><div class="s">${w.length} request${w.length>1?'s':''}</div></div><div class="r"><b>${inr(sum(w))}</b></div></div>`:''}
+  ${d.length?`<div class="row click" data-go="payreq"><div class="main"><div class="t">Approved · to pay</div><div class="s">${d.length} request${d.length>1?'s':''}</div></div><div class="r"><b>${inr(sumA(d))}</b></div></div>`:''}</div>`;}
+VIEWS.payreq=function(){
+ if(!prqCan())return '<div class="sub">Not available for your login.</div>';
+ if(!PRQ.list&&!PRQ.load){prqLoad();}
+ const back=`<button class="btn ghost" data-pr="${PRQ.mode==='list'?'home':'list'}">‹ Back</button>`;
+ if(PRQ.load&&!PRQ.list)return back+`<div class="sub">${esc(PRQ.load)}</div>`;
+ const err=PRQ.err?`<div class="sub" style="color:var(--bad)">${esc(PRQ.err)}</div>`:'';
+ const msg=PRQ.msg?`<div class="card" style="border-left:4px solid var(--good)">${esc(PRQ.msg)}</div>`:'';
+ /* ---- new request (accounts) ---- */
+ if(PRQ.mode==='new'){if(!CRED)return back+'<div class="sub">Creditors not loaded yet.</div>';
+  const busy=prqBusy();const c=credSum();const q=PRQ.q.trim().toUpperCase();
+  const sups=c.sup.map(s=>({...s,bills:s.items.filter(i=>i.src==='bill'&&i.amt>0).sort((a,b)=>b.age-a.age)})).filter(s=>s.bills.length&&(!q||(s.name+' '+s.city).toUpperCase().includes(q))).sort((a,b)=>(b.maxAge>60)-(a.maxAge>60)||b.over-a.over||b.bal-a.bal);
+  let n=0,t=0;Object.keys(PRQ.sel).forEach(k=>{if(PRQ.sel[k]){n++;t+=PRQ.sel[k].amt;}});
+  return back+`<div><h1>New payment request</h1><div class="sub">Tick the supplier bills to pay. Kapil approves every payment. Bills already in a request are shown greyed.</div></div>${err}
+   <input id="prQ" placeholder="Search supplier" value="${esc(PRQ.q)}" style="width:100%;box-sizing:border-box">
+   ${sups.slice(0,80).map(s=>{const o=PRQ.open[s.pk];const ticked=s.bills.filter(b=>PRQ.sel[s.pk+'|'+b.doc]);
+    return `<div class="card" style="padding:0"><div class="row click" data-propen="${esc(s.pk)}" style="padding:12px"><div class="main"><div class="t">${esc(title(s.name))}</div><div class="s">${esc(title(s.city))} · ${s.bills.length} bills · oldest ${s.maxAge} days${ticked.length?` · <b style="color:var(--accent)">${ticked.length} ticked</b>`:''}</div></div>
+     <div class="r"><b>${inr(ticked.length?ticked.reduce((a,b)=>a+b.amt,0):s.bal)}</b><div class="s">${ticked.length?'ticked':'payable'}</div></div><div class="r">${o?'▴':'▾'}</div></div>
+     ${o?`<div style="padding:0 12px 12px">${s.bills.map(b=>{const k=s.pk+'|'+b.doc,bz=busy.has(k);return `<label class="row" style="gap:10px;min-height:44px;${bz?'opacity:.45':''}"><input type="checkbox" data-prb="${esc(k)}" data-amt="${b.amt}" data-dt="${esc(b.dt||'')}" data-age="${b.age}" data-sup="${esc(s.name)}" data-city="${esc(s.city)}" data-pk="${esc(s.pk)}" data-doc="${esc(b.doc)}" ${PRQ.sel[k]?'checked':''} ${bz?'disabled':''} style="width:22px;height:22px">
+       <div class="main"><div class="t" style="font-size:14px">${esc(b.doc)}</div><div class="s">${b.dt?dmy(b.dt):''} · <span style="color:${b.age>60?'var(--bad)':'inherit'}">${b.age} days</span>${bz?' · already in a request':''}</div></div><div class="r"><b>${inr(b.amt)}</b></div></label>`;}).join('')}
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-pr60="${esc(s.pk)}">Tick bills over 60 days</button><button class="btn ghost" data-prclr="${esc(s.pk)}">Untick all</button></div></div>`:''}</div>`;}).join('')}
+   <div class="card" style="position:sticky;bottom:8px"><div class="sub">Ticked: <b>${n} bills · ${inr(t)}</b></div>
+    <input id="prNote" placeholder="Note for Kapil (optional)" value="${esc(PRQ.note)}" style="width:100%;box-sizing:border-box;margin:6px 0">
+    <div class="sub" id="prErr" style="color:var(--bad)"></div><button class="btn" data-pr="send" ${n?'':'disabled'}>Send to Kapil for approval</button></div>`;}
+ /* ---- one request ---- */
+ if(PRQ.mode==='req'){const r=(PRQ.list||[]).find(x=>x.id===PRQ.id);if(!r)return back+'<div class="sub">Request not found.</div>';
+  const L=PRQ.lines[r.id]||[];const G={};L.forEach(l=>{(G[l.pk]=G[l.pk]||{pk:l.pk,name:l.supplier||l.pk,city:l.city||'',lines:[]}).lines.push(l);});
+  const deciding=r.status==='pending'&&prqOwner();const st=prqStat[r.status]||['',''];
+  let an=0,at=0;if(deciding)L.forEach(l=>{if(PRQ.ok[l.id]&&!PRQ.hold[l.pk]){an++;at+=+l.amt;}});
+  const pend=deciding?Object.values(G).filter(g=>!PRQ.hold[g.pk]&&!g.lines.some(l=>PRQ.ok[l.id])).length:0;
+  const banks=(BANK&&BANK.rows?BANK.rows.map(x=>String(x[BANK.cols.indexOf('name')]||'')).filter(x=>x&&!/cash/i.test(x)):[]);
+  return back+`<div><h1>${esc(r.req_no||'Request')}</h1><div class="sub">By ${esc(r.by_name||'')} · ${new Date(r.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})} · <b style="color:${st[1]}">${st[0]}</b></div></div>${err}
+   ${r.note?`<div class="card">Note: ${esc(r.note)}</div>`:''}${r.owner_note?`<div class="card">Kapil: ${esc(r.owner_note)}</div>`:''}
+   <div class="tiles"><div class="tile"><span class="k">Asked</span><span class="v">${inr(r.total)}</span><span class="n">${L.length} bills</span></div>
+    ${r.status!=='pending'&&r.status!=='cancelled'?`<div class="tile"><span class="k">Approved</span><span class="v">${inr(r.approved)}</span><span class="n">${L.filter(l=>l.decision==='ok').length} bills</span></div>`:''}</div>
+   ${Object.values(G).map(g=>{const held=deciding?!!PRQ.hold[g.pk]:g.lines.every(l=>l.decision==='hold');
+    return `<div class="card" style="${held?'border-left:4px solid var(--bad)':''}"><h2>${esc(title(g.name))} <small>${esc(title(g.city))}${held?' · on hold':''}</small></h2>
+     ${g.lines.map(l=>{const on=deciding?(!!PRQ.ok[l.id]&&!held):l.decision==='ok';const tag=deciding?'':l.decision==='ok'?(l.paid?'Paid':'Approved'):l.decision==='hold'?'Held':l.decision==='no'?'Not approved':'Waiting';
+      return `<label class="row" style="gap:10px;min-height:44px">${deciding?`<input type="checkbox" data-prok="${l.id}" ${on?'checked':''} ${held?'disabled':''} style="width:22px;height:22px">`:''}
+       <div class="main"><div class="t" style="font-size:14px">${esc(l.doc)}</div><div class="s">${l.dt?dmy(l.dt):''}${l.age!=null?' · '+l.age+' days':''}${tag?` · <b style="color:${l.decision==='ok'?'var(--good)':l.decision?'var(--bad)':'var(--warn)'}">${tag}</b>`:''}</div></div><div class="r"><b>${inr(l.amt)}</b></div></label>`;}).join('')}
+     ${deciding?`<div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-prall="${esc(g.pk)}">Approve all bills</button><button class="btn ghost" data-prhold="${esc(g.pk)}" style="color:var(--bad)">${held?'Held · undo':'Hold supplier'}</button></div>`:''}</div>`;}).join('')}
+   ${deciding?`<div class="card" style="position:sticky;bottom:8px"><div class="sub">Approved: <b>${an} bills · ${inr(at)}</b>${pend?` · ${pend} supplier${pend>1?'s':''} still to decide`:''}</div>
+     <input id="prONote" placeholder="Note for Savita (optional)" value="${esc(PRQ.onote)}" style="width:100%;box-sizing:border-box;margin:6px 0">
+     <div class="sub" id="prErr" style="color:var(--bad)"></div><button class="btn" data-pr="decide" ${pend?'disabled':''}>Send decision</button></div>`:''}
+   ${r.status==='pending'&&!prqOwner()?`<button class="btn ghost" data-pr="cancel">Cancel this request</button>`:''}
+   ${r.status==='decided'?`<div class="card"><h2>Pay the approved bills</h2><div class="sub">Pay ${inr(r.approved)} from the bank, then enter the UTR or cheque no.</div>
+     <label class="sub">Paid from<select id="prBank" style="width:100%;margin-top:4px">${(banks.length?banks:['Axis Bank','HDFC Bank','Cosmos Bank']).map(b=>`<option>${esc(b)}</option>`).join('')}</select></label>
+     <label class="sub">UTR / cheque no.<input id="prUtr" style="width:100%;box-sizing:border-box;margin-top:4px"></label>
+     <div class="sub" id="prErr" style="color:var(--bad)"></div><button class="btn" data-pr="paid">Mark as paid</button></div>`:''}
+   ${r.status==='paid'?`<div class="card">Paid ${r.paid_at?dmy(String(r.paid_at).slice(0,10)):''} by ${esc(r.paid_by||'')} · ${esc(r.bank||'')} · UTR ${esc(r.utr||'')}</div>`:''}`;}
+ /* ---- list ---- */
+ const L=PRQ.list||[];
+ return back+`<div><h1>Payments to creditors</h1><div class="sub">${prqOwner()?'Approve the bills Savita wants to pay.':'Ask Kapil to approve supplier bills before paying.'}</div></div>${err}${msg}
+  ${prqOwner()?'':`<button class="btn" data-pr="new">+ New payment request</button>`}
+  <div class="card">${L.length?L.map(r=>{const st=prqStat[r.status]||['',''];return `<div class="row click" data-prid="${r.id}"><div class="main"><div class="t">${esc(r.req_no||'')} · ${inr(r.status==='pending'||r.status==='cancelled'?r.total:r.approved)}</div>
+   <div class="s">${esc(r.by_name||'')} · ${new Date(r.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})} · ${(PRQ.lines[r.id]||[]).length} bills</div></div><div class="r"><b style="color:${st[1]}">${st[0]}</b></div></div>`;}).join(''):'<div class="sub">No requests yet.</div>'}</div>
+  <button class="btn ghost" data-pr="reload">Refresh</button>`;};
+function bindPayreq(){const V=document.getElementById('view');if(!V)return;
+ const er=t=>{const e=document.getElementById('prErr');if(e)e.textContent=t;};
+ const q=document.getElementById('prQ');if(q)q.oninput=()=>{PRQ.q=q.value;const p=q.selectionStart;go('payreq');const n=document.getElementById('prQ');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}};
+ const nt=document.getElementById('prNote');if(nt)nt.oninput=()=>{PRQ.note=nt.value;};
+ const on=document.getElementById('prONote');if(on)on.oninput=()=>{PRQ.onote=on.value;};
+ V.querySelectorAll('[data-prgo]').forEach(b=>b.onclick=()=>{PRQ.mode='list';go('payreq');});
+ V.querySelectorAll('[data-propen]').forEach(b=>b.onclick=()=>{const k=b.dataset.propen;PRQ.open[k]=!PRQ.open[k];go('payreq');});
+ V.querySelectorAll('[data-prb]').forEach(c=>c.onchange=()=>{const k=c.dataset.prb;if(c.checked)PRQ.sel[k]={pk:c.dataset.pk,supplier:c.dataset.sup,city:c.dataset.city,doc:c.dataset.doc,dt:c.dataset.dt,amt:+c.dataset.amt,age:+c.dataset.age};else delete PRQ.sel[k];go('payreq');});
+ V.querySelectorAll('[data-pr60],[data-prclr]').forEach(b=>b.onclick=()=>{const pk=b.dataset.pr60||b.dataset.prclr,on=!!b.dataset.pr60;
+  V.querySelectorAll('[data-prb]').forEach(c=>{if(c.dataset.pk!==pk||c.disabled)return;const k=c.dataset.prb;if(on&&+c.dataset.age>60)PRQ.sel[k]={pk,supplier:c.dataset.sup,city:c.dataset.city,doc:c.dataset.doc,dt:c.dataset.dt,amt:+c.dataset.amt,age:+c.dataset.age};if(!on)delete PRQ.sel[k];});go('payreq');});
+ V.querySelectorAll('[data-prid]').forEach(b=>b.onclick=()=>{PRQ.id=+b.dataset.prid;PRQ.mode='req';PRQ.ok={};PRQ.hold={};PRQ.onote='';PRQ.msg='';go('payreq');});
+ V.querySelectorAll('[data-prok]').forEach(c=>c.onchange=()=>{const id=+c.dataset.prok;if(c.checked)PRQ.ok[id]=1;else delete PRQ.ok[id];go('payreq');});
+ V.querySelectorAll('[data-prall]').forEach(b=>b.onclick=()=>{const pk=b.dataset.prall;(PRQ.lines[PRQ.id]||[]).filter(l=>l.pk===pk).forEach(l=>{PRQ.ok[l.id]=1;});delete PRQ.hold[pk];go('payreq');});
+ V.querySelectorAll('[data-prhold]').forEach(b=>b.onclick=()=>{const pk=b.dataset.prhold;PRQ.hold[pk]=!PRQ.hold[pk];go('payreq');});
+ V.querySelectorAll('[data-pr]').forEach(b=>b.onclick=async()=>{const a=b.dataset.pr;
+  if(a==='home'){go('home');return;}
+  if(a==='list'){PRQ.mode='list';PRQ.err='';go('payreq');return;}
+  if(a==='reload'){PRQ.list=null;go('payreq');return;}
+  if(a==='new'){PRQ.mode='new';PRQ.sel={};PRQ.open={};PRQ.note='';PRQ.msg='';go('payreq');return;}
+  b.disabled=true;
+  if(a==='send'){if(!await ensureAuth()){er(LOGIN_EXPIRED);b.disabled=false;return;}
+   const lines=Object.values(PRQ.sel);const {data,error}=await SB.rpc('pay_req_create',{p_note:PRQ.note,p_lines:lines});
+   if(error){er(error.message+(/function/.test(error.message)?' (run 51_pay_requests.sql)':''));b.disabled=false;return;}
+   PRQ.msg='Sent to Kapil for approval ✓ '+lines.length+' bills.';PRQ.mode='list';PRQ.sel={};PRQ.list=null;go('payreq');return;}
+  if(a==='decide'){if(!await ensureAuth()){er(LOGIN_EXPIRED);b.disabled=false;return;}
+   const ok=Object.keys(PRQ.ok).map(Number),hold=Object.keys(PRQ.hold).filter(k=>PRQ.hold[k]);
+   const {error}=await SB.rpc('pay_req_decide',{p_id:PRQ.id,p_ok:ok,p_hold:hold,p_note:PRQ.onote});
+   if(error){er(error.message);b.disabled=false;return;}PRQ.msg='Decision sent to Savita ✓';PRQ.mode='list';PRQ.list=null;go('payreq');return;}
+  if(a==='paid'){const utr=(document.getElementById('prUtr')||{}).value||'',bank=(document.getElementById('prBank')||{}).value||'';
+   if(!utr.trim()){er('Enter the UTR or cheque no.');b.disabled=false;return;}
+   const {error}=await SB.rpc('pay_req_paid',{p_id:PRQ.id,p_bank:bank,p_utr:utr});if(error){er(error.message);b.disabled=false;return;}
+   PRQ.msg='Marked as paid ✓ Kapil has been told.';PRQ.mode='list';PRQ.list=null;go('payreq');return;}
+  if(a==='cancel'){if(!confirm('Cancel this request?')){b.disabled=false;return;}const {error}=await SB.rpc('pay_req_cancel',{p_id:PRQ.id});
+   if(error){alert(error.message);b.disabled=false;return;}PRQ.mode='list';PRQ.list=null;go('payreq');return;}
  });}
 function ordCanEdit(o){return ['new','approval'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
 function ordEdit(o){const P=PARTIES.find(p=>p.party_key===o.party_key)||{party_key:o.party_key,party:o.party,city:o.city,state:o.state};
