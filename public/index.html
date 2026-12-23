@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=119;
+const APP_V=120;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -2152,7 +2152,7 @@ function credHomeCard(){const c=credSum();
 VIEWS.cred=function(){if(!CRED)return '<div class="sub">Creditors not loaded yet.</div>';const c=credSum();const q=CR.q.trim().toUpperCase();
  const ages=[[0,30],[31,60],[61,90],[91,180],[181,99999]].map(([a,b])=>[a,b,c.sup.reduce((t,s)=>t+s.items.filter(i=>i.amt>0&&i.age>=a&&i.age<=b).reduce((x,i)=>x+i.amt,0),0)]);
  const L=c.sup.filter(s=>(!q||(s.name+' '+s.city).toUpperCase().includes(q))&&(CR.f==='all'||(CR.f==='over'?s.over>0:s.bal<0))).sort((a,b)=>b.over-a.over||b.bal-a.bal);
- return `<button class="btn ghost" data-go="home">‹ Back</button><div><h1>Creditors</h1><button class="btn" data-go="payreq" style="margin:6px 0">Payment requests · approval</button><div class="sub">What Topller owes suppliers, from Pratham accounts as of ${dmy(M.asOf)}.</div></div>
+ return `<button class="btn ghost" data-go="home">‹ Back</button><div><h1>Creditors</h1>${prqCan()?'<button class="btn" data-go="payreq" style="margin:6px 0">Payment requests · approval</button>':''}<div class="sub">What Topller owes suppliers, from Pratham accounts as of ${dmy(M.asOf)}.</div></div>
  <div class="tiles"><div class="tile"><span class="k">Total payable</span><span class="v">${inr(c.tot)}</span><span class="n">${c.sup.length} suppliers</span></div>
   <div class="tile alert"><span class="k">Past due date</span><span class="v">${inr(c.over)}</span><span class="n">${c.sup.filter(s=>s.over>0).length} suppliers</span></div></div>
  <div class="card"><h2>By bill age</h2>${ages.map(([a,b,v])=>`<div class="row"><div class="main"><div class="t">${b>9999?'Over '+(a-1):a+'–'+b} days</div></div><div class="r"><b>${inr(v)}</b></div></div>`).join('')}</div>
@@ -2752,7 +2752,8 @@ function bindRstock(){const V=document.getElementById('view');if(!V)return;
    accounts ticks supplier bills -> request -> ONLY the owner approves bill by bill / holds a supplier
    -> accounts pays only the approved bills and enters the UTR. Data: pay_requests / pay_request_lines (51_pay_requests.sql) */
 const PRQ={list:null,lines:{},load:'',mode:'list',id:null,sel:{},open:{},ok:{},hold:{},q:'',note:'',onote:'',msg:'',err:''};
-const prqCan=()=>['owner','accounts','office'].includes(OPTS.role);
+const prqCan=()=>OPTS.role==='owner'||PRQ.allowed===true;
+async function prqCheck(){if(PRQ.allowed!==undefined||!['accounts','office'].includes(OPTS.role))return;PRQ.allowed=false;try{const {data}=await SB.rpc('pay_req_ok');PRQ.allowed=data===true;}catch(e){}if(PRQ.allowed&&(CURV==='home'||CURV==='cred'))go(CURV);}
 const prqOwner=()=>OPTS.role==='owner';
 async function prqLoad(){PRQ.load='Loading…';try{
   const {data,error}=await SB.from('pay_requests').select('*').order('id',{ascending:false}).limit(60);if(error)throw error;
@@ -2762,7 +2763,7 @@ async function prqLoad(){PRQ.load='Loading…';try{
  PRQ.load='';if(CURV==='payreq'||CURV==='home')go(CURV);}
 const prqBusy=()=>{const S=new Set();(PRQ.list||[]).filter(r=>r.status==='pending'||r.status==='decided').forEach(r=>(PRQ.lines[r.id]||[]).forEach(l=>{if(!l.paid&&(r.status==='pending'||l.decision==='ok'))S.add(l.pk+'|'+l.doc);}));return S;};
 const prqStat={pending:['Waiting for Kapil','var(--warn)'],decided:['Approved · to pay','var(--good)'],paid:['Paid','var(--good)'],cancelled:['Cancelled','var(--muted)']};
-function prqHomeCard(){if(!prqCan())return '';if(!PRQ.list){if(!PRQ.load)setTimeout(prqLoad,0);return '';}const w=PRQ.list.filter(r=>r.status==='pending'),d=PRQ.list.filter(r=>r.status==='decided');if(!w.length&&!d.length)return '';
+function prqHomeCard(){if(PRQ.allowed===undefined)setTimeout(prqCheck,0);if(!prqCan())return '';if(!PRQ.list){if(!PRQ.load)setTimeout(prqLoad,0);return '';}const w=PRQ.list.filter(r=>r.status==='pending'),d=PRQ.list.filter(r=>r.status==='decided');if(!w.length&&!d.length)return '';
  const sum=a=>a.reduce((x,r)=>x+(+r.total||0),0),sumA=a=>a.reduce((x,r)=>x+(+r.approved||0),0);
  return `<div class="card" style="border-left:4px solid var(--warn)"><h2>Payments to creditors</h2>
   ${w.length?`<div class="row click" data-go="payreq"><div class="main"><div class="t">${prqOwner()?'Waiting for your approval':'Waiting for Kapil'}</div><div class="s">${w.length} request${w.length>1?'s':''}</div></div><div class="r"><b>${inr(sum(w))}</b></div></div>`:''}
@@ -4174,7 +4175,7 @@ document.getElementById('mic').onclick=openVoice;
 const start=location.hash.slice(1);
 if(/^x=/.test(start)&&tabs.some(t=>t[0]==='book')){const it=exParse(start);if(it){EXL.pendingScan=it;if(!EXL.party&&!EXL.shop)EXL.msg='Choose the shop, then the scanned sample is added.';}go('expo');}
 else if((start==='expo'&&tabs.some(t=>t[0]==='book'))||(start==='expotags'&&['owner','office'].includes(OPTS.role))||(start==='fitsets'&&OPTS.role==='owner')||(start==='ptargets'&&['owner','office'].includes(OPTS.role))||(start==='exhibits'&&['owner','office'].includes(OPTS.role)))go(start);
-else if((IS_DEALER&&['rpay','rbills','rtips','rnew'].includes(start))||(['owner','office','accounts'].includes(OPTS.role)&&['complaints','retailers'].includes(start)))go(start);
+else if((IS_DEALER&&['rpay','rbills','rtips','rnew'].includes(start))||(['owner','office','accounts'].includes(OPTS.role)&&['complaints','retailers','payreq','cheques'].includes(start)))go(start);
 else go(tabs.some(t=>t[0]===start)||(start==='fabric'&&FB_TEAM)?start:tabs[0][0]);
  /* phone Back button: go to the previous screen instead of closing the app */
  IN_BOOT=false;try{const k0=CURV||tabs[0][0];history.replaceState({tp:'root'},'','#'+k0);history.pushState({tp:'v',k:k0},'','#'+k0);}catch(e){}
