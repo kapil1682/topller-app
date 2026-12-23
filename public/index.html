@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=117;
+const APP_V=118;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -1518,6 +1518,9 @@ function openExpoSummary(){const L=(OR.list||[]).filter(o=>o.event&&o.status!=='
 
 /* ---------- ORDER FORM (image like the printed Topller order form) ---------- */
 const LOGO=new Image();LOGO.src='logo-wordmark.png';
+const LOGIN_EXPIRED='Your login has expired on this phone. Tap Log out, log in again, then check in.';
+async function ensureAuth(){try{const g=await SB.auth.getSession();let ses=g.data&&g.data.session;if(!ses||(ses.expires_at&&ses.expires_at*1000<Date.now()+120000)){const r=await SB.auth.refreshSession();ses=r.data&&r.data.session;}return !!(ses&&ses.user&&ses.user.id===OPTS.uid);}catch(e){return false;}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&typeof SB!=='undefined'&&SB)ensureAuth();});
 const STD_SIZES=['28','30','32','34','36','38','40','42','44','46','48','50'];
 function exStdSizes(style,fit){const x=(window.EXTRA_SIZES||{})[String(style||'').trim().replace(/\.$/,'')+'|'+String(fit||'').trim().toUpperCase()];return x||STD_SIZES.slice(0,9);}
 function orderSummary(o){const pcs=(o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0),mrp=(o.lines||[]).reduce((a,l)=>a+(+l.qty||0)*(+l.mrp||0),0);
@@ -2240,8 +2243,9 @@ function openCheckin(pk){const isNew=pk==='__new';const p=isNew?{party_key:'',pa
    if(r.error){er.textContent=r.error.message+(/function|relation/.test(r.error.message)?' (run 15_new_shops.sql in Supabase)':'');btn.disabled=false;btn.textContent='Check in';return;}
    p.party_key='NEW-'+r.data;p.party=g('nsShop').toUpperCase();p.city=g('nsCity').toUpperCase();p.state=g('nsState').toUpperCase();}
   stopCam();const path=OPTS.uid+'/'+Date.now()+'.jpg';
+  if(!await ensureAuth()){er.textContent=LOGIN_EXPIRED;btn.disabled=false;btn.textContent='Check in';return;}
   const up=await SB.storage.from('visit-photos').upload(path,st.photo,{contentType:'image/jpeg'});
-  if(up.error){er.textContent='Photo upload failed: '+up.error.message;btn.disabled=false;btn.textContent='Check in';return;}
+  if(up.error){er.textContent=/row-level security|jwt|token/i.test(up.error.message)?LOGIN_EXPIRED:'Photo upload failed: '+up.error.message;btn.disabled=false;btn.textContent='Check in';return;}
   const {data,error}=await SB.rpc('check_in_start',{p_party_key:p.party_key,p_party:p.party,p_city:p.city||'',p_state:p.state||'',p_agent:p.agent||'',p_lat:st.lat,p_lng:st.lng,p_accuracy:st.acc,p_photo_path:path});
   if(error){er.textContent=error.message;btn.disabled=false;btn.textContent='Check in';return;}
   sh.innerHTML=`<h2>Checked in · ${tm(new Date())}</h2><div class="card" style="border-left:4px solid ${data.away?'var(--bad)':'var(--good)'}"><div class="row"><div class="main"><div class="t">${esc(title(p.party))}</div>
