@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=122;
+const APP_V=123;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -2764,6 +2764,7 @@ function bindRstock(){const V=document.getElementById('view');if(!V)return;
 /* ================= PAYMENTS TO CREDITORS · OWNER APPROVAL (v119) =================
    accounts ticks supplier bills -> request -> ONLY the owner approves bill by bill / holds a supplier
    -> accounts pays only the approved bills and enters the UTR. Data: pay_requests / pay_request_lines (51_pay_requests.sql) */
+const prqAmt=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
 const PRQ={list:null,lines:{},load:'',mode:'list',id:null,sel:{},open:{},ok:{},hold:{},q:'',note:'',onote:'',msg:'',err:''};
 const prqCan=()=>OPTS.role==='owner'||PRQ.allowed===true;
 async function prqCheck(){if(PRQ.allowed!==undefined||!['accounts','office'].includes(OPTS.role))return;PRQ.allowed=false;try{const {data}=await SB.rpc('pay_req_ok');PRQ.allowed=data===true;}catch(e){}if(PRQ.allowed&&(CURV==='home'||CURV==='cred'))go(CURV);}
@@ -2779,8 +2780,8 @@ const prqStat={pending:['Waiting for Kapil','var(--warn)'],decided:['Approved ·
 function prqHomeCard(){if(PRQ.allowed===undefined)setTimeout(prqCheck,0);if(!prqCan())return '';if(!PRQ.list){if(!PRQ.load)setTimeout(prqLoad,0);return '';}const w=PRQ.list.filter(r=>r.status==='pending'),d=PRQ.list.filter(r=>r.status==='decided');if(!w.length&&!d.length)return '';
  const sum=a=>a.reduce((x,r)=>x+(+r.total||0),0),sumA=a=>a.reduce((x,r)=>x+(+r.approved||0),0);
  return `<div class="card" style="border-left:4px solid var(--warn)"><h2>Payments to creditors</h2>
-  ${w.length?`<div class="row click" data-go="payreq"><div class="main"><div class="t">${prqOwner()?'Waiting for your approval':'Waiting for Kapil'}</div><div class="s">${w.length} request${w.length>1?'s':''}</div></div><div class="r"><b>${inr(sum(w))}</b></div></div>`:''}
-  ${d.length?`<div class="row click" data-go="payreq"><div class="main"><div class="t">Approved · to pay</div><div class="s">${d.length} request${d.length>1?'s':''}</div></div><div class="r"><b>${inr(sumA(d))}</b></div></div>`:''}</div>`;}
+  ${w.length?`<div class="row click" data-go="payreq"><div class="main"><div class="t">${prqOwner()?'Waiting for your approval':'Waiting for Kapil'}</div><div class="s">${w.length} request${w.length>1?'s':''}</div></div><div class="r"><b>${prqAmt(sum(w))}</b></div></div>`:''}
+  ${d.length?`<div class="row click" data-go="payreq"><div class="main"><div class="t">Approved · to pay</div><div class="s">${d.length} request${d.length>1?'s':''}</div></div><div class="r"><b>${prqAmt(sumA(d))}</b></div></div>`:''}</div>`;}
 VIEWS.payreq=function(){
  if(!prqCan())return '<div class="sub">Not available for your login.</div>';
  if(!PRQ.list&&!PRQ.load){prqLoad();}
@@ -2797,11 +2798,11 @@ VIEWS.payreq=function(){
    <input id="prQ" placeholder="Search supplier" value="${esc(PRQ.q)}" style="width:100%;box-sizing:border-box">
    ${sups.slice(0,80).map(s=>{const o=PRQ.open[s.pk];const ticked=s.bills.filter(b=>PRQ.sel[s.pk+'|'+b.doc]);
     return `<div class="card" style="padding:0"><div class="row click" data-propen="${esc(s.pk)}" style="padding:12px"><div class="main"><div class="t">${esc(title(s.name))}</div><div class="s">${esc(title(s.city))} · ${s.bills.length} bills · oldest ${s.maxAge} days${ticked.length?` · <b style="color:var(--accent)">${ticked.length} ticked</b>`:''}</div></div>
-     <div class="r"><b>${inr(ticked.length?ticked.reduce((a,b)=>a+b.amt,0):s.bal)}</b><div class="s">${ticked.length?'ticked':'payable'}</div></div><div class="r">${o?'▴':'▾'}</div></div>
+     <div class="r"><b>${prqAmt(ticked.length?ticked.reduce((a,b)=>a+b.amt,0):s.bal)}</b><div class="s">${ticked.length?'ticked':'payable'}</div></div><div class="r">${o?'▴':'▾'}</div></div>
      ${o?`<div style="padding:0 12px 12px">${s.bills.map(b=>{const k=s.pk+'|'+b.doc,bz=busy.has(k);return `<label class="row" style="gap:10px;min-height:44px;${bz?'opacity:.45':''}"><input type="checkbox" data-prb="${esc(k)}" data-amt="${b.amt}" data-dt="${esc(b.dt||'')}" data-prage="${b.age}" data-sup="${esc(s.name)}" data-city="${esc(s.city)}" data-pk="${esc(s.pk)}" data-doc="${esc(b.doc)}" ${PRQ.sel[k]?'checked':''} ${bz?'disabled':''} style="width:22px;height:22px">
-       <div class="main"><div class="t" style="font-size:14px">${esc(b.doc)}</div><div class="s">${b.dt?dmy(b.dt):''} · <span style="color:${b.age>60?'var(--bad)':'inherit'}">${b.age} days</span>${bz?' · already in a request':''}</div></div><div class="r"><b>${inr(b.amt)}</b></div></label>`;}).join('')}
+       <div class="main"><div class="t" style="font-size:14px">${esc(b.doc)}</div><div class="s">${b.dt?dmy(b.dt):''} · <span style="color:${b.age>60?'var(--bad)':'inherit'}">${b.age} days</span>${bz?' · already in a request':''}</div></div><div class="r"><b>${prqAmt(b.amt)}</b></div></label>`;}).join('')}
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-pr60="${esc(s.pk)}">Tick bills over 60 days</button><button class="btn ghost" data-prclr="${esc(s.pk)}">Untick all</button></div></div>`:''}</div>`;}).join('')}
-   <div class="card" style="position:sticky;bottom:8px"><div class="sub">Ticked: <b>${n} bills · ${inr(t)}</b></div>
+   <div class="card" style="position:sticky;bottom:8px"><div class="sub">Ticked: <b>${n} bills · ${prqAmt(t)}</b></div>
     <input id="prNote" placeholder="Note for Kapil (optional)" value="${esc(PRQ.note)}" style="width:100%;box-sizing:border-box;margin:6px 0">
     <div class="sub" id="prErr" style="color:var(--bad)"></div><button class="btn" data-pr="send" ${n?'':'disabled'}>Send to Kapil for approval</button></div>`;}
  /* ---- one request ---- */
@@ -2813,19 +2814,19 @@ VIEWS.payreq=function(){
   const banks=(BANK&&BANK.rows?BANK.rows.map(x=>String(x[BANK.cols.indexOf('name')]||'')).filter(x=>x&&!/cash/i.test(x)):[]);
   return back+`<div><h1>${esc(r.req_no||'Request')}</h1><div class="sub">By ${esc(r.by_name||'')} · ${new Date(r.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})} · <b style="color:${st[1]}">${st[0]}</b></div></div>${err}
    ${r.note?`<div class="card">Note: ${esc(r.note)}</div>`:''}${r.owner_note?`<div class="card">Kapil: ${esc(r.owner_note)}</div>`:''}
-   <div class="tiles"><div class="tile"><span class="k">Asked</span><span class="v">${inr(r.total)}</span><span class="n">${L.length} bills</span></div>
-    ${r.status!=='pending'&&r.status!=='cancelled'?`<div class="tile"><span class="k">Approved</span><span class="v">${inr(r.approved)}</span><span class="n">${L.filter(l=>l.decision==='ok').length} bills</span></div>`:''}</div>
+   <div class="tiles"><div class="tile"><span class="k">Asked</span><span class="v">${prqAmt(r.total)}</span><span class="n">${L.length} bills</span></div>
+    ${r.status!=='pending'&&r.status!=='cancelled'?`<div class="tile"><span class="k">Approved</span><span class="v">${prqAmt(r.approved)}</span><span class="n">${L.filter(l=>l.decision==='ok').length} bills</span></div>`:''}</div>
    ${Object.values(G).map(g=>{const held=deciding?!!PRQ.hold[g.pk]:g.lines.every(l=>l.decision==='hold');
     return `<div class="card" style="${held?'border-left:4px solid var(--bad)':''}"><h2>${esc(title(g.name))} <small>${esc(title(g.city))}${held?' · on hold':''}</small></h2>
      ${g.lines.map(l=>{const on=deciding?(!!PRQ.ok[l.id]&&!held):l.decision==='ok';const tag=deciding?'':l.decision==='ok'?(l.paid?'Paid':'Approved'):l.decision==='hold'?'Held':l.decision==='no'?'Not approved':'Waiting';
       return `<label class="row" style="gap:10px;min-height:44px">${deciding?`<input type="checkbox" data-prok="${l.id}" ${on?'checked':''} ${held?'disabled':''} style="width:22px;height:22px">`:''}
-       <div class="main"><div class="t" style="font-size:14px">${esc(l.doc)}</div><div class="s">${l.dt?dmy(l.dt):''}${l.age!=null?' · '+l.age+' days':''}${tag?` · <b style="color:${l.decision==='ok'?'var(--good)':l.decision?'var(--bad)':'var(--warn)'}">${tag}</b>`:''}</div></div><div class="r"><b>${inr(l.amt)}</b></div></label>`;}).join('')}
+       <div class="main"><div class="t" style="font-size:14px">${esc(l.doc)}</div><div class="s">${l.dt?dmy(l.dt):''}${l.age!=null?' · '+l.age+' days':''}${tag?` · <b style="color:${l.decision==='ok'?'var(--good)':l.decision?'var(--bad)':'var(--warn)'}">${tag}</b>`:''}</div></div><div class="r"><b>${prqAmt(l.amt)}</b></div></label>`;}).join('')}
      ${deciding?`<div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-prall="${esc(g.pk)}">Approve all bills</button><button class="btn ghost" data-prhold="${esc(g.pk)}" style="color:var(--bad)">${held?'Held · undo':'Hold supplier'}</button></div>`:''}</div>`;}).join('')}
-   ${deciding?`<div class="card" style="position:sticky;bottom:8px"><div class="sub">Approved: <b>${an} bills · ${inr(at)}</b>${pend?` · ${pend} supplier${pend>1?'s':''} still to decide`:''}</div>
+   ${deciding?`<div class="card" style="position:sticky;bottom:8px"><div class="sub">Approved: <b>${an} bills · ${prqAmt(at)}</b>${pend?` · ${pend} supplier${pend>1?'s':''} still to decide`:''}</div>
      <input id="prONote" placeholder="Note for Savita (optional)" value="${esc(PRQ.onote)}" style="width:100%;box-sizing:border-box;margin:6px 0">
      <div class="sub" id="prErr" style="color:var(--bad)"></div><button class="btn" data-pr="decide" ${pend?'disabled':''}>Send decision</button></div>`:''}
    ${r.status==='pending'&&!prqOwner()?`<button class="btn ghost" data-pr="cancel">Cancel this request</button>`:''}
-   ${r.status==='decided'?`<div class="card"><h2>Pay the approved bills</h2><div class="sub">Pay ${inr(r.approved)} from the bank, then enter the UTR or cheque no.</div>
+   ${r.status==='decided'?`<div class="card"><h2>Pay the approved bills</h2><div class="sub">Pay ${prqAmt(r.approved)} from the bank, then enter the UTR or cheque no.</div>
      <label class="sub">Paid from<select id="prBank" style="width:100%;margin-top:4px">${(banks.length?banks:['Axis Bank','HDFC Bank','Cosmos Bank']).map(b=>`<option>${esc(b)}</option>`).join('')}</select></label>
      <label class="sub">UTR / cheque no.<input id="prUtr" style="width:100%;box-sizing:border-box;margin-top:4px"></label>
      <div class="sub" id="prErr" style="color:var(--bad)"></div><button class="btn" data-pr="paid">Mark as paid</button></div>`:''}
@@ -2834,7 +2835,7 @@ VIEWS.payreq=function(){
  const L=PRQ.list||[];
  return back+`<div><h1>Payments to creditors</h1><div class="sub">${prqOwner()?'Approve the bills Savita wants to pay.':'Ask Kapil to approve supplier bills before paying.'}</div></div>${err}${msg}
   ${prqOwner()?'':`<button class="btn" data-pr="new">+ New payment request</button>`}
-  <div class="card">${L.length?L.map(r=>{const st=prqStat[r.status]||['',''];return `<div class="row click" data-prid="${r.id}"><div class="main"><div class="t">${esc(r.req_no||'')} · ${inr(r.status==='pending'||r.status==='cancelled'?r.total:r.approved)}</div>
+  <div class="card">${L.length?L.map(r=>{const st=prqStat[r.status]||['',''];return `<div class="row click" data-prid="${r.id}"><div class="main"><div class="t">${esc(r.req_no||'')} · ${prqAmt(r.status==='pending'||r.status==='cancelled'?r.total:r.approved)}</div>
    <div class="s">${esc(r.by_name||'')} · ${new Date(r.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})} · ${(PRQ.lines[r.id]||[]).length} bills</div></div><div class="r"><b style="color:${st[1]}">${st[0]}</b></div></div>`;}).join(''):'<div class="sub">No requests yet.</div>'}</div>
   <button class="btn ghost" data-pr="reload">Refresh</button>`;};
 function bindPayreq(){const V=document.getElementById('view');if(!V)return;
