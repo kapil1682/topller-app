@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=120;
+const APP_V=121;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -2785,7 +2785,7 @@ VIEWS.payreq=function(){
    ${sups.slice(0,80).map(s=>{const o=PRQ.open[s.pk];const ticked=s.bills.filter(b=>PRQ.sel[s.pk+'|'+b.doc]);
     return `<div class="card" style="padding:0"><div class="row click" data-propen="${esc(s.pk)}" style="padding:12px"><div class="main"><div class="t">${esc(title(s.name))}</div><div class="s">${esc(title(s.city))} · ${s.bills.length} bills · oldest ${s.maxAge} days${ticked.length?` · <b style="color:var(--accent)">${ticked.length} ticked</b>`:''}</div></div>
      <div class="r"><b>${inr(ticked.length?ticked.reduce((a,b)=>a+b.amt,0):s.bal)}</b><div class="s">${ticked.length?'ticked':'payable'}</div></div><div class="r">${o?'▴':'▾'}</div></div>
-     ${o?`<div style="padding:0 12px 12px">${s.bills.map(b=>{const k=s.pk+'|'+b.doc,bz=busy.has(k);return `<label class="row" style="gap:10px;min-height:44px;${bz?'opacity:.45':''}"><input type="checkbox" data-prb="${esc(k)}" data-amt="${b.amt}" data-dt="${esc(b.dt||'')}" data-age="${b.age}" data-sup="${esc(s.name)}" data-city="${esc(s.city)}" data-pk="${esc(s.pk)}" data-doc="${esc(b.doc)}" ${PRQ.sel[k]?'checked':''} ${bz?'disabled':''} style="width:22px;height:22px">
+     ${o?`<div style="padding:0 12px 12px">${s.bills.map(b=>{const k=s.pk+'|'+b.doc,bz=busy.has(k);return `<label class="row" style="gap:10px;min-height:44px;${bz?'opacity:.45':''}"><input type="checkbox" data-prb="${esc(k)}" data-amt="${b.amt}" data-dt="${esc(b.dt||'')}" data-prage="${b.age}" data-sup="${esc(s.name)}" data-city="${esc(s.city)}" data-pk="${esc(s.pk)}" data-doc="${esc(b.doc)}" ${PRQ.sel[k]?'checked':''} ${bz?'disabled':''} style="width:22px;height:22px">
        <div class="main"><div class="t" style="font-size:14px">${esc(b.doc)}</div><div class="s">${b.dt?dmy(b.dt):''} · <span style="color:${b.age>60?'var(--bad)':'inherit'}">${b.age} days</span>${bz?' · already in a request':''}</div></div><div class="r"><b>${inr(b.amt)}</b></div></label>`;}).join('')}
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-pr60="${esc(s.pk)}">Tick bills over 60 days</button><button class="btn ghost" data-prclr="${esc(s.pk)}">Untick all</button></div></div>`:''}</div>`;}).join('')}
    <div class="card" style="position:sticky;bottom:8px"><div class="sub">Ticked: <b>${n} bills · ${inr(t)}</b></div>
@@ -2831,9 +2831,9 @@ function bindPayreq(){const V=document.getElementById('view');if(!V)return;
  const on=document.getElementById('prONote');if(on)on.oninput=()=>{PRQ.onote=on.value;};
  V.querySelectorAll('[data-prgo]').forEach(b=>b.onclick=()=>{PRQ.mode='list';go('payreq');});
  V.querySelectorAll('[data-propen]').forEach(b=>b.onclick=()=>{const k=b.dataset.propen;PRQ.open[k]=!PRQ.open[k];go('payreq');});
- V.querySelectorAll('[data-prb]').forEach(c=>c.onchange=()=>{const k=c.dataset.prb;if(c.checked)PRQ.sel[k]={pk:c.dataset.pk,supplier:c.dataset.sup,city:c.dataset.city,doc:c.dataset.doc,dt:c.dataset.dt,amt:+c.dataset.amt,age:+c.dataset.age};else delete PRQ.sel[k];go('payreq');});
+ V.querySelectorAll('[data-prb]').forEach(c=>c.onchange=()=>{const k=c.dataset.prb;if(c.checked)PRQ.sel[k]={pk:c.dataset.pk,supplier:c.dataset.sup,city:c.dataset.city,doc:c.dataset.doc,dt:c.dataset.dt,amt:+c.dataset.amt,age:+c.dataset.prage};else delete PRQ.sel[k];go('payreq');});
  V.querySelectorAll('[data-pr60],[data-prclr]').forEach(b=>b.onclick=()=>{const pk=b.dataset.pr60||b.dataset.prclr,on=!!b.dataset.pr60;
-  V.querySelectorAll('[data-prb]').forEach(c=>{if(c.dataset.pk!==pk||c.disabled)return;const k=c.dataset.prb;if(on&&+c.dataset.age>60)PRQ.sel[k]={pk,supplier:c.dataset.sup,city:c.dataset.city,doc:c.dataset.doc,dt:c.dataset.dt,amt:+c.dataset.amt,age:+c.dataset.age};if(!on)delete PRQ.sel[k];});go('payreq');});
+  V.querySelectorAll('[data-prb]').forEach(c=>{if(c.dataset.pk!==pk||c.disabled)return;const k=c.dataset.prb;if(on&&+c.dataset.prage>60)PRQ.sel[k]={pk,supplier:c.dataset.sup,city:c.dataset.city,doc:c.dataset.doc,dt:c.dataset.dt,amt:+c.dataset.amt,age:+c.dataset.prage};if(!on)delete PRQ.sel[k];});go('payreq');});
  V.querySelectorAll('[data-prid]').forEach(b=>b.onclick=()=>{PRQ.id=+b.dataset.prid;PRQ.mode='req';PRQ.ok={};PRQ.hold={};PRQ.onote='';PRQ.msg='';go('payreq');});
  V.querySelectorAll('[data-prok]').forEach(c=>c.onchange=()=>{const id=+c.dataset.prok;if(c.checked)PRQ.ok[id]=1;else delete PRQ.ok[id];go('payreq');});
  V.querySelectorAll('[data-prall]').forEach(b=>b.onclick=()=>{const pk=b.dataset.prall;(PRQ.lines[PRQ.id]||[]).filter(l=>l.pk===pk).forEach(l=>{PRQ.ok[l.id]=1;});delete PRQ.hold[pk];go('payreq');});
