@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=123;
+const APP_V=124;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -923,12 +923,13 @@ const exTot=()=>{let pcs=0,val=0,n=0;Object.values(EXL.lines).forEach(g=>{const 
 const shNo=sh=>SHADE_NO[String(sh||'').toUpperCase()]||'';
 function exAddSet(g,run,k){run.forEach(z=>{g.q[z]=Math.max(0,(g.q[z]||0)+k);});}
 VIEWS.expo=function(){if(EXL.step==='scan'&&!EXL.party&&!EXL.shop)EXL.step='shop';if(EXH.list===null&&EXL.step!=='event')exLoadExh();const q=exQ();const pend=q.length?`<div class="card" style="border-left:4px solid var(--warn)"><div class="t">${q.length} order${q.length>1?'s':''} saved on this phone, not sent yet</div><div class="s">They go by themselves when the signal is back. Keep the app open.</div><button class="btn ghost" data-ex="retry" style="margin-top:6px;width:100%">Send now</button></div>`:'';
- const head=exD2D()?`<div><h1>Order booking · door to door</h1><div class="sub">Exhibition format · <span style="color:var(--good)">● in stock</span> · <span style="color:#c26a00">● forward booking</span> · <a href="#" data-ex="d2dexit">exhibition booking</a></div></div>${pend}`:`<div><h1>Exhibition booking</h1><div class="sub">${EXL.event?esc(EXL.event)+' · <a href="#" data-ex="event">change</a>':'Season booking by scanning the sample tag'}</div></div>${pend}`;
+ let head=exD2D()?`<div><h1>Order booking · door to door</h1><div class="sub">Exhibition format · <span style="color:var(--good)">● in stock</span> · <span style="color:#c26a00">● forward booking</span> · <a href="#" data-ex="d2dexit">exhibition booking</a></div></div>${pend}`:`<div><h1>Exhibition booking</h1><div class="sub">${EXL.event?esc(EXL.event)+' · <a href="#" data-ex="event">change</a>':'Season booking by scanning the sample tag'}</div></div>${pend}`;
  if(EXL.done){const d=EXL.done;return head+`<div class="card" style="border-left:4px solid var(--good)"><h1>${d.queued?'Saved on phone':'Order booked'}</h1><div class="sub">${d.queued?'No signal right now. It will be sent by itself; you can send the PDF after that.':d.later?'Sent now that the signal is back. Send the PDF from Orders.':'Order <b>'+esc(d.no)+'</b>'} · ${esc(title(d.o.party))} · ${num(d.pcs)} pcs${d.newShop?' · new shop, office will create it in Pratham':''}</div>
   ${d.appr?`<div class="s" style="color:var(--warn)">Needs approval: ${esc(d.appr)}</div>`:''}${EXL.party&&!d.queued?exTargetHtml(0):''}
   ${d.queued||d.later?'':`<button class="btn wa" id="exShare" style="background:#1f8a4c;color:#fff;width:100%">Send order PDF on WhatsApp</button>`}
   <button class="btn" data-ex="next" style="width:100%;margin-top:8px">Next shop</button></div>`;}
- if(exD2D()&&!EXL.event)EXL.event=EX_D2D;if(!exD2D()&&(EXL.step==='event'||!EXL.event)){if(EXH.list===null){exLoadExh();return head+'<div class="sub">Loading exhibitions…</div>';}const evs=exEvents();const on=EXH.list.filter(x=>x.on),soon=EXH.list.filter(x=>!x.on&&x.soon);
+ if(!exD2D()&&EXL.event&&EXL.step!=='event'&&EXH.list){const ex=EXH.list.find(x=>exNz(x.name)===exNz(EXL.event));if(ex&&!ex.on)exMarkOver(EXL.event);}
+ if(exD2D()&&!EXL.event)EXL.event=EX_D2D;if(!exD2D()&&(EXL.step==='event'||!EXL.event)){if(EXL.over)head+=`<div class="card" style="border-left:4px solid var(--warn)"><div class="t">${esc(EXL.over)} is over</div><div class="s">No more orders can be booked in it. Choose the exhibition you are at.</div></div>`;if(EXH.list===null){exLoadExh();return head+'<div class="sub">Loading exhibitions…</div>';}const evs=exEvents();const on=EXH.list.filter(x=>x.on),soon=EXH.list.filter(x=>!x.on&&x.soon);
   if(on.length)return head+`<div class="sub">Choose the exhibition you are at</div><div class="card">${on.map(x=>`<div class="row click" data-exev="${esc(x.name)}" tabindex="0"><div class="main"><div class="t">${esc(x.name)}</div><div class="s">${esc(title(x.city||''))} · ${dmy(x.start_date)} – ${dmy(x.end_date)}${OPTS.role==='agent'?'':' · all parties can be booked'}</div></div><div class="r"><span class="pill p-good">On now</span></div></div>`).join('')}</div>
    ${soon.length?`<div class="sub">Coming: ${soon.map(x=>esc(x.name)+' ('+dmy(x.start_date)+')').join(', ')}</div>`:''}${['owner','office'].includes(OPTS.role)?'<button class="btn ghost" data-go="exhibits" style="width:100%">Open / change exhibitions</button>':''}`;
   return head+`${soon.length?`<div class="card"><div class="t">No exhibition is on today</div><div class="s">Coming: ${soon.map(x=>esc(x.name)+' ('+dmy(x.start_date)+')').join(', ')}</div></div>`:''}
@@ -1083,6 +1084,8 @@ function exDesignSheet(it){const s=exStyle(it);if(!s){EXL.msg='Design '+it.style
 
 /* exhibitions opened by owner / office (name, city, dates): while one is on, any party can be booked there */
 const EXH={list:null,res:{}};
+const exNz=s=>String(s||'').toUpperCase().replace(/\s+/g,' ').trim();
+function exMarkOver(n){EXL.over=n;EXL.event='';try{localStorage.removeItem('tp_event');}catch(e){}EXL.step='event';exSave();}
 async function exLoadExh(){try{const {data,error}=await SB.from('exhibitions').select('*').order('start_date');if(error)throw error;const td=new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10);
  EXH.list=(data||[]).map(x=>Object.assign(x,{on:x.start_date<=td&&x.end_date>=td,soon:x.start_date>td&&x.start_date<=new Date(Date.now()+45*864e5).toISOString().slice(0,10)}));}catch(e){EXH.list=[];}
  if(location.hash==='#expo'||location.hash==='#exhibits')go(location.hash.slice(1));}
@@ -1375,6 +1378,7 @@ let EXBUSY=false;async function exFlush(){if(EXBUSY)return;const q=exQ();if(!q.l
  exQset(left);EXBUSY=false;if(sent&&EXL.done&&EXL.done.queued&&!left.length){EXL.done.queued=false;EXL.done.later=true;}if(sent&&location.hash==='#expo'&&!document.getElementById('sheetBg').classList.contains('open'))go('expo');}
 window.addEventListener('online',exFlush);setInterval(exFlush,45000);
 async function exSend(btn){const t=exTot();if(!t.pcs)return;btn.disabled=true;btn.textContent='Sending…';
+ if(!exD2D()&&navigator.onLine!==false){try{const {data}=await SB.from('exhibitions').select('name,start_date,end_date');const td=new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10);const ex=(data||[]).find(z=>exNz(z.name)===exNz(EXL.event));if(ex&&!(ex.start_date<=td&&ex.end_date>=td)){EXH.list=null;exMarkOver(EXL.event);go('expo');return;}}catch(e){}}
  const lines=[];Object.values(EXL.lines).forEach(g=>Object.entries(g.q).forEach(([z,v])=>{if(v>0)lines.push({style:g.style,fit:g.fit,shade:g.shade,size:z,qty:v,mrp:g.mrp||0});}));
  const cid='ex-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
  const x={cid,event:EXL.event,party_key:EXL.party?EXL.party.party_key:null,shop:EXL.party?null:EXL.shop,remarks:EXL.remarks,lines};
@@ -1387,7 +1391,7 @@ function bindExpo(k){if(k==='expo'){V.querySelectorAll('[data-excore]').forEach(
  V.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async e=>{e.preventDefault();const a=b.dataset.ex;
   if(a==='d2dexit'){if(Object.keys(EXL.lines).length&&!confirm('Your door-to-door order is not sent yet. Leave it on this phone and open exhibition booking?'))return;exStopD2D();go('expo');return;}
   if(a==='event'){EXL.step='event';EXH.list=null;go('expo');}
-  if(a==='evok'){const v=g('exEv').value.trim();if(v.length<3){g('exEv').focus();return;}EXL.event=v;try{localStorage.setItem('tp_event',v);}catch(e){}EXL.step=(EXL.party||EXL.shop)?'scan':'shop';exSave();go('expo');}
+  if(a==='evok'){const v=g('exEv').value.trim();if(v.length<3){g('exEv').focus();return;}{const ex=(EXH.list||[]).find(z=>exNz(z.name)===exNz(v));if(ex&&!ex.on){exMarkOver(ex.name);go('expo');return;}}EXL.over='';EXL.event=v;try{localStorage.setItem('tp_event',v);}catch(e){}EXL.step=(EXL.party||EXL.shop)?'scan':'shop';exSave();go('expo');}
   if(a==='newshop'){EXL.step='newshop';EXL.draft=null;go('expo');}
    if(a==='shopview'&&EXL.party){shopView(EXL.party.party_key);return;}
    if(a==='ocrcam'||a==='ocrgal'){const fi=g(a==='ocrcam'?'exOcrCam':'exOcrGal');if(fi){fi.value='';fi.click();}}
@@ -1402,7 +1406,7 @@ function bindExpo(k){if(k==='expo'){V.querySelectorAll('[data-excore]').forEach(
   if(a==='view')exReview();
   if(a==='retry'){b.disabled=true;await exFlush();go('expo');}
   if(a==='next'){EXL.done=null;EXL.party=null;EXL.shop=null;EXL.pq='';EXL.step='shop';exSave();go('expo');}});
- V.querySelectorAll('[data-exev]').forEach(r=>r.onclick=()=>{EXL.event=r.dataset.exev;try{localStorage.setItem('tp_event',EXL.event);}catch(e){}EXL.step=(EXL.party||EXL.shop)?'scan':'shop';exSave();go('expo');});
+ V.querySelectorAll('[data-exev]').forEach(r=>r.onclick=()=>{EXL.over='';EXL.event=r.dataset.exev;try{localStorage.setItem('tp_event',EXL.event);}catch(e){}EXL.step=(EXL.party||EXL.shop)?'scan':'shop';exSave();go('expo');});
  V.querySelectorAll('[data-exp]').forEach(r=>r.onclick=()=>{EXL.party=PARTIES.find(p=>p.party_key===r.dataset.exp)||Object.values(EXH.res).flat().find(p=>p.party_key===r.dataset.exp);EXL.shop=null;EXL.step='scan';exSave();go('expo');});
  V.querySelectorAll('[data-exl]').forEach(r=>r.onclick=()=>{const g2=EXL.lines[r.dataset.exl];if(g2)exDesignSheet({style:g2.style,fit:g2.fit,shade:g2.shade});});
  {['exOcrCam','exOcrGal'].forEach(id=>{const fi=g(id);if(fi)fi.onchange=()=>{if(fi.files&&fi.files[0])exOcrRun(fi.files[0]);};});const gi=g('exS6');if(gi){gi.oninput=()=>exGstShow(true);exGstShow(false);}['exS3','exS4'].forEach(id=>{const e=g(id);if(e)e.addEventListener('input',()=>exAreaLoad(false));});if(g('exS4'))exAreaLoad(false);}
@@ -1538,7 +1542,7 @@ const STD_SIZES=['28','30','32','34','36','38','40','42','44','46','48','50'];
 function exStdSizes(style,fit){const x=(window.EXTRA_SIZES||{})[String(style||'').trim().replace(/\.$/,'')+'|'+String(fit||'').trim().toUpperCase()];return x||STD_SIZES.slice(0,9);}
 function orderSummary(o){const pcs=(o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0),mrp=(o.lines||[]).reduce((a,l)=>a+(+l.qty||0)*(+l.mrp||0),0);
  return `*Topller order ${o.no}*\n${title(o.party)}${o.city?', '+title(o.city):''}\n${pcs} pcs`+`\nBooked by ${title(o.by||'')}`+(o.remarks?`\nRemarks: ${o.remarks}`:'');}
-async function orderFormBlob(o){
+async function orderFormPages(o){
  if(!LOGO.complete){try{await LOGO.decode();}catch(e){}}
  const lines=o.lines||[];const present=[...new Set(lines.map(l=>String(l.size)))];
  const sizes=[...new Set([...STD_SIZES,...present])].sort((a,b)=>SZORD(a)-SZORD(b));
@@ -1546,57 +1550,71 @@ async function orderFormBlob(o){
  const rows=Object.values(rowsM).sort((a,b)=>(a.style+a.fit).localeCompare(b.style+b.fit)||String(a.shade).localeCompare(String(b.shade),'en',{numeric:true}));
  const M=36,cw={pat:140,shade:200,fit:230,size:58,qty:110,rate:110};
  const W=M*2+cw.pat+cw.shade+cw.fit+cw.size*sizes.length+cw.qty+cw.rate;
- const shortL=o.short||[];const RH=46,top=320,H=top+56+RH*(rows.length+1)+(o.remarks?190:150)+(shortL.length?70+shortL.length*30:0);
- const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
- const F=(w,sz)=>`${w} ${sz}px "IBM Plex Sans", Arial, sans-serif`;
- x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#111';x.strokeStyle='#222';x.textBaseline='middle';
- const txt=(t,X,Y,font,align,maxW)=>{x.font=font;x.textAlign=align||'left';t=String(t==null?'':t);if(maxW){while(t.length>1&&x.measureText(t).width>maxW)t=t.slice(0,-2)+'…';}x.fillText(t,X,Y);};
- // header
- if(LOGO.naturalWidth){const h=64;x.drawImage(LOGO,M,M,h*LOGO.naturalWidth/LOGO.naturalHeight,h);}
- txt(o.heading||'ORDER FORM',W-M,M+30,F(700,30),'right');
- txt('TOPLLER LIFESTYLE FASHIONS PVT. LTD.',W/2,M+30,F(700,34),'center');
- txt('CIN : U18209MH2017PTC302200',W/2,M+68,F(400,18),'center');
- txt('Unit No. 8, Meher Tiles Compound, Subhash Road, Jogeshwari (E), Mumbai - 400 060.',W/2,M+92,F(400,18),'center');
- txt('Tel.: 8879243475 / 9820013539   Email: topllerlifestyles@gmail.com',W/2,M+116,F(400,18),'center');
- txt('GSTIN No.: 27AAGCT5208A1ZP   PAN NO.: AAGCT5208A',W/2,M+140,F(400,18),'center');
- // party block
+ const PH=Math.round(W*595/842); /* A4 landscape shape */
+ const RH=40,TH=50,top1=320,topN=118,botPad=56;const shortL=o.short||[];
+ const footH=(o.remarks?120:80)+(shortL.length?56+shortL.length*30:0);
+ /* split rows into landscape pages; the last page also holds TOTAL + footer */
+ const plan=[];let i=0;
+ for(let guard=0;guard<500;guard++){const t=plan.length?topN:top1;const rem=rows.length-i;const room=PH-t-TH-botPad;
+  if((rem+1)*RH+footH<=room||rem<=0){plan.push({t,s:i,e:rows.length,last:true});break;}
+  let take=Math.min(Math.floor(room/RH),rem);if(take===rem)take=Math.max(1,rem-3);plan.push({t,s:i,e:i+take});i+=take;}
+ const N=plan.length;const F=(w,sz)=>`${w} ${sz}px "IBM Plex Sans", Arial, sans-serif`;
  const d=new Date(o.date||Date.now()).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
- x.fillStyle='#111';
- txt('To:',M,227,F(400,20));txt(title(o.party)+(o.city?', '+title(o.city):'')+(o.state?', '+title(o.state):''),M+44,227,F(700,24),'left',W*0.62);
- txt('Mobile:',M,267,F(400,20));txt(o.mobile||'',M+80,267,F(600,20));
- if(o.lr!==undefined){txt('LR No:',M+360,267,F(400,20));txt(o.lr||'awaited',M+430,267,F(600,20),'left',220);if(o.transport){txt('Transport:',M+680,267,F(400,20));txt(title(o.transport),M+785,267,F(600,20),'left',260);}}
- else{txt('Booked by:',M+360,267,F(400,20));txt(title(o.by||''),M+470,267,F(600,20),'left',300);}
- txt(o.noLabel||'ORDER NO.',W-M-330,227,F(400,20));txt(o.no,W-M,227,F(700,24),'right');
- txt('DATE',W-M-330,267,F(400,20));txt(d,W-M,267,F(600,20),'right');
- // table
  const cols=[['Pattern No',cw.pat],['Shade No.',cw.shade],['Fit',cw.fit],...sizes.map(z=>[z,cw.size]),['Quantity',cw.qty],[o.lastCol||'MRP',cw.rate]];
- const X0=[];let cx=M;cols.forEach(cl=>{X0.push(cx);cx+=cl[1];});
- x.fillStyle='#f1f3f6';x.fillRect(M,top,W-2*M,56);x.fillStyle='#111';
- cols.forEach((cl,i)=>txt(cl[0],X0[i]+cl[1]/2,top+28,F(600,cl[0].length>3?18:20),'center'));
- const tot={},y0=top+56;let gq=0,gv=0;
- rows.forEach((r,ri)=>{const y=y0+ri*RH+RH/2;let q=0;
-  txt(r.style,X0[0]+10,y,F(600,20),'left',cw.pat-16);txt(r.shade,X0[1]+10,y,F(400,20),'left',cw.shade-16);txt(r.fit,X0[2]+10,y,F(400,18),'left',cw.fit-16);
-  sizes.forEach((z,i)=>{const v=r.q[z]||0;if(v){txt(v,X0[3+i]+cw.size/2,y,F(600,21),'center');q+=v;tot[z]=(tot[z]||0)+v;}});
-  txt(q,X0[3+sizes.length]+cw.qty/2,y,F(700,21),'center');if(!o.lastColBlank)txt(r.mrp?Math.round(r.mrp).toLocaleString('en-IN'):'',X0[4+sizes.length]+cw.rate-10,y,F(400,19),'right');
-  gq+=q;gv+=q*r.mrp;});
- const yt=y0+rows.length*RH;x.fillStyle='#f1f3f6';x.fillRect(M,yt,W-2*M,RH);x.fillStyle='#111';
- txt('TOTAL',X0[0]+10,yt+RH/2,F(700,20));sizes.forEach((z,i)=>{if(tot[z])txt(tot[z],X0[3+i]+cw.size/2,yt+RH/2,F(700,21),'center');});
- txt(gq,X0[3+sizes.length]+cw.qty/2,yt+RH/2,F(700,22),'center');
- // grid lines
- const yb=yt+RH;x.lineWidth=1.5;x.strokeRect(M,top,W-2*M,yb-top);
- for(let i=0;i<=rows.length+1;i++){const y=y0+i*RH-(i===0?0:0);x.beginPath();x.moveTo(M,i===0?y0:y0+i*RH);x.lineTo(W-M,i===0?y0:y0+i*RH);x.stroke();}
- X0.slice(1).forEach(X=>{x.beginPath();x.moveTo(X,top);x.lineTo(X,yb);x.stroke();});
- // footer
- let fy=yb+46;
- txt(`Total: ${gq} pcs`,M,fy,F(700,24));
- if(o.remarks){fy+=42;txt('Remarks: '+o.remarks,M,fy,F(400,21),'left',W-2*M-380);}
- txt('For TOPLLER LIFESTYLE FASHIONS PVT. LTD.',W-M,yb+46,F(700,20),'right');
- if(shortL.length){fy+=60;x.fillStyle='#b83a3a';txt('NOT IN STOCK NOW — to follow ('+shortL.reduce((a,z)=>a+z.qty,0)+' pcs):',M,fy,F(700,21));x.fillStyle='#111';
-  shortL.forEach(z=>{fy+=30;txt('•  '+z.text,M+10,fy,F(400,19),'left',W-2*M-20);});}
- txt(o.footNote||'Booked through Topller app',W-M,H-30,F(400,16),'right');
- return await new Promise(r=>c.toBlob(r,'image/png'));}
-/* one-page A4 landscape PDF holding the order form picture (no extra library needed) */
-async function orderFormPdf(o){return pdfFromPngs([await orderFormBlob(o)]);}
+ const X0=[];{let cx=M;cols.forEach(cl=>{X0.push(cx);cx+=cl[1];});}
+ const tot={};let gq=0;rows.forEach(r=>sizes.forEach(z=>{const v=r.q[z]||0;if(v){tot[z]=(tot[z]||0)+v;gq+=v;}}));
+ const pages=[];
+ plan.forEach((pg,pi)=>{const nR=pg.e-pg.s;const need=pg.t+TH+RH*(nR+(pg.last?1:0))+(pg.last?footH:0)+botPad;const H=Math.max(PH,need);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#111';x.strokeStyle='#222';x.textBaseline='middle';
+  const txt=(t,X,Y,font,align,maxW)=>{x.font=font;x.textAlign=align||'left';t=String(t==null?'':t);if(maxW){while(t.length>1&&x.measureText(t).width>maxW)t=t.slice(0,-2)+'…';}x.fillText(t,X,Y);};
+  if(pi===0){
+   if(LOGO.naturalWidth){const h=64;x.drawImage(LOGO,M,M,h*LOGO.naturalWidth/LOGO.naturalHeight,h);}
+   txt(o.heading||'ORDER FORM',W-M,M+30,F(700,30),'right');
+   txt('TOPLLER LIFESTYLE FASHIONS PVT. LTD.',W/2,M+30,F(700,34),'center');
+   txt('CIN : U18209MH2017PTC302200',W/2,M+68,F(400,18),'center');
+   txt('Unit No. 8, Meher Tiles Compound, Subhash Road, Jogeshwari (E), Mumbai - 400 060.',W/2,M+92,F(400,18),'center');
+   txt('Tel.: 8879243475 / 9820013539   Email: topllerlifestyles@gmail.com',W/2,M+116,F(400,18),'center');
+   txt('GSTIN No.: 27AAGCT5208A1ZP   PAN NO.: AAGCT5208A',W/2,M+140,F(400,18),'center');
+   txt('To:',M,227,F(400,20));txt(title(o.party)+(o.city?', '+title(o.city):'')+(o.state?', '+title(o.state):''),M+44,227,F(700,24),'left',W*0.62);
+   txt('Mobile:',M,267,F(400,20));txt(o.mobile||'',M+80,267,F(600,20));
+   if(o.lr!==undefined){txt('LR No:',M+360,267,F(400,20));txt(o.lr||'awaited',M+430,267,F(600,20),'left',220);if(o.transport){txt('Transport:',M+680,267,F(400,20));txt(title(o.transport),M+785,267,F(600,20),'left',260);}}
+   else{txt('Booked by:',M+360,267,F(400,20));txt(title(o.by||''),M+470,267,F(600,20),'left',300);}
+   txt(o.noLabel||'ORDER NO.',W-M-330,227,F(400,20));txt(o.no,W-M,227,F(700,24),'right');
+   txt('DATE',W-M-330,267,F(400,20));txt(d,W-M,267,F(600,20),'right');
+  }else{
+   if(LOGO.naturalWidth){const h=44;x.drawImage(LOGO,M,M,h*LOGO.naturalWidth/LOGO.naturalHeight,h);}
+   txt(title(o.party)+(o.city?', '+title(o.city):'')+' (contd.)',W/2,M+22,F(700,24),'center',W*0.55);
+   txt((o.noLabel||'ORDER NO.')+' '+o.no+'  ·  '+d,W-M,M+22,F(600,20),'right');
+  }
+  const top=pg.t;x.fillStyle='#f1f3f6';x.fillRect(M,top,W-2*M,TH);x.fillStyle='#111';
+  cols.forEach((cl,ci)=>txt(cl[0],X0[ci]+cl[1]/2,top+TH/2,F(600,cl[0].length>3?18:20),'center'));
+  const y0=top+TH;
+  rows.slice(pg.s,pg.e).forEach((r,ri)=>{const y=y0+ri*RH+RH/2;let q=0;
+   txt(r.style,X0[0]+10,y,F(600,20),'left',cw.pat-16);txt(r.shade,X0[1]+10,y,F(400,20),'left',cw.shade-16);txt(r.fit,X0[2]+10,y,F(400,18),'left',cw.fit-16);
+   sizes.forEach((z,zi)=>{const v=r.q[z]||0;if(v){txt(v,X0[3+zi]+cw.size/2,y,F(600,21),'center');q+=v;}});
+   txt(q,X0[3+sizes.length]+cw.qty/2,y,F(700,21),'center');if(!o.lastColBlank)txt(r.mrp?Math.round(r.mrp).toLocaleString('en-IN'):'',X0[4+sizes.length]+cw.rate-10,y,F(400,19),'right');});
+  let yb=y0+nR*RH;
+  if(pg.last){x.fillStyle='#f1f3f6';x.fillRect(M,yb,W-2*M,RH);x.fillStyle='#111';
+   txt('TOTAL',X0[0]+10,yb+RH/2,F(700,20));sizes.forEach((z,zi)=>{if(tot[z])txt(tot[z],X0[3+zi]+cw.size/2,yb+RH/2,F(700,21),'center');});
+   txt(gq,X0[3+sizes.length]+cw.qty/2,yb+RH/2,F(700,22),'center');yb+=RH;}
+  x.lineWidth=1.5;x.strokeRect(M,top,W-2*M,yb-top);
+  for(let k=0;k<=nR+(pg.last?1:0);k++){const y=y0+k*RH;x.beginPath();x.moveTo(M,y);x.lineTo(W-M,y);x.stroke();}
+  X0.slice(1).forEach(X=>{x.beginPath();x.moveTo(X,top);x.lineTo(X,yb);x.stroke();});
+  if(pg.last){let fy=yb+46;
+   txt(`Total: ${gq} pcs`,M,fy,F(700,24));
+   if(o.remarks){fy+=42;txt('Remarks: '+o.remarks,M,fy,F(400,21),'left',W-2*M-380);}
+   txt('For TOPLLER LIFESTYLE FASHIONS PVT. LTD.',W-M,yb+46,F(700,20),'right');
+   if(shortL.length){fy+=60;x.fillStyle='#b83a3a';txt('NOT IN STOCK NOW — to follow ('+shortL.reduce((a,z)=>a+z.qty,0)+' pcs):',M,fy,F(700,21));x.fillStyle='#111';
+    shortL.forEach(z=>{fy+=30;txt('•  '+z.text,M+10,fy,F(400,19),'left',W-2*M-20);});}
+   txt(o.footNote||'Booked through Topller app',W-M,H-26,F(400,16),'right');}
+  else txt('Continued on next page →',W-M,H-26,F(600,16),'right');
+  if(N>1)txt('Page '+(pi+1)+' of '+N,M,H-26,F(400,16),'left');
+  pages.push(c);});
+ return pages;}
+async function orderFormBlob(o){const p=await orderFormPages(o);return await new Promise(r=>p[0].toBlob(r,'image/png'));}
+/* A4 landscape PDF, one or more pages so big orders stay readable */
+async function orderFormPdf(o){const P=await orderFormPages(o);const bl=[];for(const c of P)bl.push(await new Promise(r=>c.toBlob(r,'image/png')));return pdfFromPngs(bl);}
 async function pdfFromPngs(pngs){const imgs=[];for(const png of pngs){const bmp=await createImageBitmap(png);
  const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0);
  imgs.push({w:c.width,h:c.height,jpg:new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',0.92))).arrayBuffer())});}
