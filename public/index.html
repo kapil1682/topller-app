@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=124;
+const APP_V=125;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -1657,7 +1657,7 @@ async function osPages(list,head){if(!LOGO.complete){try{await LOGO.decode();}ca
    L(x,'Broker:    '+(p.agent||'').toUpperCase(),X.cd+4,y+86,F(400,18,SER),'left',X.pd-X.cd-20);}});
   let tot=0;
   bills.forEach(r=>{const cr=osCredits(r);const due=r.due||r.dt;const od=r.age-(osDays(r.dt,due)||0);tot+=r.amt;
-   const typ=(r.typ&&/OPEN/i.test(r.typ))||r.src==='old'?'OP.BAL.':(r.typ||'SALES').toUpperCase().slice(0,10);const disc=+r.disc?' '+(+r.disc)+' %':'';
+   const typ=(r.typ&&/OPEN/i.test(r.typ))||r.src==='old'?'OP.BAL.':(r.typ||(r.src==='dn'?'DEBIT NOTE':'SALES')).toUpperCase().slice(0,10);const disc=+r.disc?' '+(+r.disc)+' %':'';
    const n=Math.max(1,cr.length);const h=8+n*30+(r.lr||r.trsp?26:0)+6;
    items.push({h,draw:(x,y)=>{vlines(x,y,h);let yy=y+28;
     L(x,dmy(r.dt),X.bd,yy,F(400,18),'left',0,'#c00');L(x,dmy(due),X.due,yy,F(400,18));L(x,r.doc,X.no,yy,F(400,18),'left',118);
@@ -2996,7 +2996,7 @@ function openParty(name){const p=parties.find(x=>x.name===name);if(!p)return;con
  sh.innerHTML=`<h2>${esc(title(p.name))}</h2><div class="sub">${esc(title(p.city))} · Agent ${esc(title(p.agent))}${p.mobile?` · ${esc(p.mobile)}`:''}</div>
  <div class="tiles"><div class="tile ${p.od90>0?'alert':''}"><span class="k">Over 90 days</span><span class="v">${inr(p.od90)}</span></div><div class="tile"><span class="k">Total due</span><span class="v">${inr(p.bal)}</span></div></div>
  <button class="btn ghost" id="osPartyPdf" style="width:100%">📄 Outstanding PDF (bill-wise)</button>
- <div class="card">${p.items.sort((a,b)=>b.age-a.age).map(r=>`<div class="row"><div class="main"><div class="t">${esc(r.doc)}${r.src==='bill'?` <a href="#" class="pill p-muted hidden" data-bpdf="${esc(billKey(r.doc))}" style="text-decoration:none">PDF</a>`:''}</div><div class="s">${dmy(r.dt)} · ${r.src==='old'?'previous year bill':r.src==='bill'?'bill':r.src==='receipt'?'unadjusted receipt':'credit note'}</div></div><div class="r"><b>${inr(r.amt)}</b><span class="pill ${r.age>90&&r.amt>0?'p-bad':'p-muted'}">${r.age} d</span></div></div>`).join('')}</div>
+ <div class="card">${p.items.sort((a,b)=>b.age-a.age).map(r=>`<div class="row"><div class="main"><div class="t">${esc(r.doc)}${r.src==='bill'?` <a href="#" class="pill p-muted hidden" data-bpdf="${esc(billKey(r.doc))}" style="text-decoration:none">PDF</a>`:''}</div><div class="s">${dmy(r.dt)} · ${r.src==='old'?'previous year bill':r.src==='bill'?'bill':r.src==='dn'?'debit note (discount reversed / charges)':r.src==='receipt'?'unadjusted receipt':'credit note'}</div></div><div class="r"><b>${inr(r.amt)}</b><span class="pill ${r.age>90&&r.amt>0?'p-bad':'p-muted'}">${r.age} d</span></div></div>`).join('')}</div>
  ${wa?`<a class="btn wa" style="background:#1f8a4c;color:#fff" href="${wa}" target="_blank" rel="noopener">Send reminder on WhatsApp</a>`:'<div class="sub">No mobile number in Pratham for this party. Add it in the party master to enable WhatsApp reminders.</div>'}
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="sendLed">Send ledger on WhatsApp</button><button class="btn ghost" id="viewLed">View ledger</button></div>
  <div class="sub" id="ledMsg"></div>
