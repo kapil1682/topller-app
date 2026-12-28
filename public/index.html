@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=129;
+const APP_V=130;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -1631,6 +1631,54 @@ async function pdfFromPngs(pngs){const imgs=[];for(const png of pngs){const bmp=
  const xref=len;add(`xref\n0 ${last+1}\n0000000000 65535 f \n`+Array.from({length:last},(_,i)=>String(offs[i+1]).padStart(10,'0')+' 00000 n \n').join(''));
  add(`trailer\n<< /Size ${last+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
  return new Blob(parts,{type:'application/pdf'});}
+/* ===== Job card PDF (A4 portrait, Pratham job card layout) — office and job worker app ===== */
+async function jcPdfPages(j){if(!LOGO.complete){try{await LOGO.decode();}catch(e){}}
+ const T=s=>String(s||'').toLowerCase().replace(/\b([a-z])/g,m=>m.toUpperCase());const N=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN');
+ const rows=[];(j.plan||[]).forEach(x=>{const F=(x.fits&&x.fits.length)?x.fits:[{fit:'',pcs:x.pcs,sizes:{}}];F.forEach((p,i)=>rows.push({shade:(x.shade_code?x.shade_code+' ':'')+T(x.shade),fit:T(p.fit),m:i===0?+x.metres:null,sizes:p.sizes||{},pcs:+p.pcs||0,sets:(p.sets||[]).map(s=>s.n+'×'+s.t).join(', ')}));});
+ const sizes=[...new Set(rows.flatMap(r=>Object.keys(r.sizes)))].sort((a,b)=>(parseFloat(a)||999)-(parseFloat(b)||999));
+ const fits=[...new Set(rows.map(r=>r.fit).filter(Boolean))];
+ const W=1240,H=1754,M=60,RH=42;const pages=[];
+ const cw={shade:190,fit:150,m:110,sz:Math.max(52,Math.min(70,Math.floor((W-2*M-190-150-110-110)/Math.max(1,sizes.length)))),pcs:110};
+ cw.shade=Math.max(cw.shade,W-2*M-(cw.fit+cw.m+cw.sz*sizes.length+cw.pcs));const tw=cw.shade+cw.fit+cw.m+cw.sz*sizes.length+cw.pcs;const X0=M,F=(w,s)=>`${w} ${s}px "IBM Plex Sans", Arial, sans-serif`;
+ const top1=480,topN=170,foot=380;let i=0;const plan=[];
+ while(true){const t=plan.length?topN:top1,room=H-t-60-RH;const rem=rows.length-i;
+  if((rem+1)*RH+foot<=room||rem<=0){plan.push([t,i,rows.length,true]);break;}let take=Math.min(Math.floor(room/RH)-1,rem);if(take>=rem)take=Math.max(1,rem-3);plan.push([t,i,i+take,false]);i+=take;if(plan.length>20)break;}
+ const tot={};let gp=0,gm=0;rows.forEach(r=>{gp+=r.pcs;gm+=r.m||0;sizes.forEach(z=>{if(r.sizes[z])tot[z]=(tot[z]||0)+r.sizes[z];});});
+ plan.forEach(([top,a,b,last],pi)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#111';x.strokeStyle='#555';x.textBaseline='middle';
+  const t=(s,X,Y,f,al,mw)=>{x.font=f;x.textAlign=al||'left';s=String(s==null?'':s);if(mw){while(s.length>1&&x.measureText(s).width>mw)s=s.slice(0,-2)+'…';}x.fillText(s,X,Y);};
+  const box=(X,Y,w,h)=>{x.lineWidth=1.5;x.strokeRect(X,Y,w,h);};
+  if(LOGO.naturalWidth){const h=pi?40:56;x.drawImage(LOGO,M,M,h*LOGO.naturalWidth/LOGO.naturalHeight,h);}
+  t('JOB CARD',W-M,M+20,F(700,34),'right');t(j.jc_no||'',W-M,M+58,F(700,26),'right');
+  if(pi===0){
+   t('TOPLLER LIFESTYLE FASHIONS PVT LTD',M,M+86,F(700,22));
+   t('Gala No 8, Meher Tiles Compound, Subhash Road, Jogeshwari East, Mumbai 400060 · 9082741911 / 8879243475',M,M+114,F(400,16),'left',W-2*M-300);
+   t('Date '+(j.decided_at||j.created_at?new Date(j.decided_at||j.created_at).toLocaleDateString('en-IN'):'')+(j.pratham_no?' · Pratham '+j.pratham_no:''),W-M,M+92,F(400,17),'right');
+   t('Approved by Kapil in Topller app',W-M,M+116,F(400,17),'right');
+   x.lineWidth=3;x.beginPath();x.moveTo(M,M+140);x.lineTo(W-M,M+140);x.stroke();
+   const by=M+160,bh=190,bw=(W-2*M-20)/2;box(M,by,bw,bh);box(M+bw+20,by,bw,bh);
+   t('JOBBER',M+14,by+24,F(400,15));t(T(j.job_worker),M+14,by+58,F(700,26),'left',bw-28);
+   t('Fabric: '+(j.quality||''),M+14,by+100,F(400,19),'left',bw-28);t((j.supplier?T(j.supplier):'')+(j.fo_no?' · '+j.fo_no:''),M+14,by+130,F(400,17),'left',bw-28);
+   const kv=[['Process','Cut to Finish'],['Brand','Topller'],['Design No',j.our_design||''],['Type',fits.join(', ')||''],['Avg',(j.m_per_pc||'')+' mtr/pc'],['Total',N(j.total_pcs)+' pcs'],['Due date',j.due_date?new Date(j.due_date).toLocaleDateString('en-IN'):''],['Job charge',j.rate?'₹'+j.rate+'/pc':'']];
+   kv.forEach((p,k)=>{const cx=M+bw+34+(k%2)*(bw/2-10),cy=by+30+Math.floor(k/2)*42;t(p[0]+':',cx,cy,F(400,17));t(p[1],cx+(k%2?96:104),cy,F(700,18),'left',bw/2-120);});
+   t('FABRIC & CUTTING PLAN',M,top-22,F(700,19));
+  }else{t(T(j.job_worker)+' · Design '+(j.our_design||'')+' (contd.)',M,M+90,F(600,20));}
+  const cols=[['Shade',cw.shade],['Fit',cw.fit],['Fabric mtr',cw.m],...sizes.map(z=>[z,cw.sz]),['Total pcs',cw.pcs]];const XS=[];{let cx=X0;cols.forEach(cl=>{XS.push(cx);cx+=cl[1];});}
+  x.fillStyle='#eef1f5';x.fillRect(X0,top,tw,RH);x.fillStyle='#111';cols.forEach((cl,k)=>t(cl[0],XS[k]+cl[1]/2,top+RH/2,F(700,17),'center'));
+  rows.slice(a,b).forEach((r,k)=>{const y=top+RH*(k+1)+RH/2;t(r.shade,XS[0]+8,y,F(600,17),'left',cw.shade-14);t(r.fit,XS[1]+8,y,F(400,16),'left',cw.fit-14);t(r.m!=null?N(r.m):'',XS[2]+cw.m/2,y,F(400,17),'center');
+   sizes.forEach((z,zi)=>{if(r.sizes[z])t(r.sizes[z],XS[3+zi]+cw.sz/2,y,F(600,18),'center');});t(r.pcs,XS[3+sizes.length]+cw.pcs/2,y,F(700,18),'center');});
+  let yb=top+RH*(b-a+1);
+  if(last){x.fillStyle='#eef1f5';x.fillRect(X0,yb,tw,RH);x.fillStyle='#111';t('TOTAL',XS[0]+8,yb+RH/2,F(700,17));t(N(gm),XS[2]+cw.m/2,yb+RH/2,F(700,17),'center');sizes.forEach((z,zi)=>{if(tot[z])t(tot[z],XS[3+zi]+cw.sz/2,yb+RH/2,F(700,18),'center');});t(gp,XS[3+sizes.length]+cw.pcs/2,yb+RH/2,F(700,18),'center');yb+=RH;}
+  x.lineWidth=1.2;x.strokeRect(X0,top,tw,yb-top);for(let k=1;k<=(b-a)+(last?1:0);k++){x.beginPath();x.moveTo(X0,top+RH*k);x.lineTo(X0+tw,top+RH*k);x.stroke();}XS.slice(1).forEach(X=>{x.beginPath();x.moveTo(X,top);x.lineTo(X,yb);x.stroke();});
+  if(last){let y=yb+40;const sets=rows.filter(r=>r.sets).map(r=>r.shade+' '+r.fit+': '+r.sets);
+   if(sets.length){t('Sets',M,y,F(700,18));y+=28;sets.slice(0,6).forEach(s=>{t(s,M,y,F(400,15),'left',W-2*M);y+=24;});y+=8;}
+   t('Other instructions',M,y,F(700,18));y+=28;
+   [`AVG - ${j.m_per_pc||''}`,`Pattern & accessories: Topller ${fits.join(', ')}`,j.note?'Note: '+j.note:'','Cut only as per this plan; any change only after Topller’s OK. Keep shade-wise bundles.','Update Cutting done / Stitching / Finishing / Ready for QC in the Topller app.'].filter(Boolean).forEach(s=>{t(s,M,y,F(400,17),'left',W-2*M);y+=26;});
+   y+=14;box(M,y,W-2*M,44);['Cutting done: ______ pcs','Rejected: ______','Ready for QC: ______ pcs','QC passed: ______ pcs'].forEach((s,k)=>t(s,M+16+k*(W-2*M)/4,y+22,F(400,16)));
+   const sy=H-90,sw=(W-2*M-60)/4;['Issued by: '+(j.created_by_name||''),'Approved by: Kapil (app)','Verified by','Received by (jobber)'].forEach((s,k)=>{const sx=M+k*(sw+20);x.beginPath();x.moveTo(sx,sy);x.lineTo(sx+sw,sy);x.stroke();t(s,sx,sy+22,F(400,15),'left',sw);});}
+  if(plan.length>1)t('Page '+(pi+1)+' of '+plan.length,W-M,H-30,F(400,14),'right');
+  pages.push(c);});
+ return pages;}
+async function jcPdf(j){const P=await jcPdfPages(j);const bl=[];for(const c of P)bl.push(await new Promise(r=>c.toBlob(r,'image/png')));return pdfFromPngs(bl);}
 async function shareOrderForm(o,btn){return sharePdf(()=>orderFormPdf(o),`Topller-${o.no}.pdf`,o.shareText||orderSummary(o),btn);}
 /* agent outstanding: party-wise list with pending bills, as a PDF to send on WhatsApp */
 /* ===== Bill-wise outstanding PDF (Pratham "Customer O/s (Bill Wise)" layout) — agent: all his parties, or one party ===== */
@@ -4112,7 +4160,8 @@ function openJob(id){const j=(FB.jobs||[]).find(x=>x.id===id);if(!j)return;const
  ${isOwn&&['approval','changes'].includes(j.status)?`<input id="jcNote" placeholder="Note to Akram / Himanshu (optional)" style="${FIN};margin-top:8px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="jcOk" style="background:var(--good)">Approve</button><button class="btn ghost" id="jcNo">Ask to change</button></div>`:''}
  ${j.status==='changes'&&!isOwn?`<div class="sub">Make a new plan from the fabric order and send again; then cancel this one.</div><button class="btn ghost" id="jcCancel" style="width:100%">Cancel this job card</button>`:''}
  ${j.status==='approved'?`<div class="card" style="margin:8px 0;display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">Entered in Pratham?</div><input id="jcP" placeholder="Pratham job card no." style="${FIN}"><button class="btn" id="jcEnt">Mark entered in Pratham</button></div>`:''}
- ${['approved','entered'].includes(j.status)?`<button class="btn wa" id="jcShare" style="width:100%">Send job card to job worker (WhatsApp / print)</button>`:''}
+ ${j.jw_stage||j.cut_pcs?`<div class="card" style="margin:8px 0"><div class="t" style="font-weight:700">Job worker progress</div><div class="sub">${esc({cut:'Cutting done',stitch:'Stitching',finish:'Finishing',qc:'Ready for QC'}[j.jw_stage]||'')}${j.cut_pcs?' · cut '+nf(j.cut_pcs)+' pcs':''}${j.rejected_pcs?' · rejected '+nf(j.rejected_pcs):''}${j.ready_pcs?' · ready '+nf(j.ready_pcs)+' pcs':''}</div>${(j.jw_updates||[]).slice(-4).reverse().map(u=>`<div class="s" style="font-size:12px">${new Date(u.at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})} · ${esc({cut:'Cutting done',stitch:'Stitching',finish:'Finishing',qc:'Ready for QC'}[u.stage]||u.stage)}${u.pcs?' · '+nf(u.pcs)+' pcs':''}${u.note?' · '+esc(u.note):''}</div>`).join('')}</div>`:''}
+ ${['approved','entered'].includes(j.status)?`<button class="btn wa" id="jcPdfO" style="width:100%;margin-bottom:8px">Job card PDF (print / WhatsApp)</button><button class="btn ghost" id="jcShare" style="width:100%">Send as WhatsApp text</button><div class="sub" style="font-size:12px">The job worker also sees this job card in his Topller app.</div>`:''}
  <div class="sub" id="jcM" style="color:var(--bad)"></div><button class="btn ghost" id="closeS" style="width:100%">Close</button>`;
  document.getElementById('sheetBg').classList.add('open');const g=x=>document.getElementById(x);const say=t=>{g('jcM').textContent=t;};g('closeS').onclick=closeSheet;
  const done=async()=>{await loadFab();closeSheet();go('fabric');};
@@ -4120,7 +4169,8 @@ function openJob(id){const j=(FB.jobs||[]).find(x=>x.id===id);if(!j)return;const
  if(g('jcNo'))g('jcNo').onclick=async()=>{const n=g('jcNote').value.trim();if(!n){say('Write what should change in the note.');return;}try{const r=await SB.rpc('fabric_decide',{p_kind:'job',p_id:j.id,p_ok:false,p_note:n});if(r.error)throw r.error;await done();}catch(e){say(e.message||String(e));}};
  if(g('jcCancel'))g('jcCancel').onclick=async()=>{if(!confirm('Cancel '+j.jc_no+'?'))return;try{const r=await SB.from('job_cards').update({status:'cancelled'}).eq('id',j.id);if(r.error)throw r.error;await done();}catch(e){say(e.message||String(e));}};
  if(g('jcEnt'))g('jcEnt').onclick=async()=>{const p=g('jcP').value.trim();if(!p){say('Type the Pratham job card no.');return;}try{const r=await SB.from('job_cards').update({status:'entered',pratham_no:p,entered_by:OPTS.name,entered_at:new Date().toISOString()}).eq('id',j.id);if(r.error)throw r.error;await done();}catch(e){say(e.message||String(e));}};
- if(g('jcShare'))g('jcShare').onclick=()=>shareText(jobText(j));}
+ if(g('jcShare'))g('jcShare').onclick=()=>shareText(jobText(j));
+ if(g('jcPdfO'))g('jcPdfO').onclick=e=>{const o=FB.list.find(x=>x.id===j.order_id)||{};sharePdf(()=>jcPdf(Object.assign({quality:o.quality,supplier:o.supplier,fo_no:o.fo_no},j)),`Topller-${j.jc_no}.pdf`,`Topller job card ${j.jc_no} · Design ${j.our_design||''} · ${title(j.job_worker)}`,e.target);};}
 if(FB_TEAM&&!isOwn)loadFab();
 if(isOwn)loadFab().then(()=>{setTabBadge('tools',(APPR?APPR.length:0)+fabWaiting());if(location.hash==='#tools')go('tools');});
 /* ================= TOPLLER 2.0: SHOP (RETAILER) SCREENS (v87) ================= */
@@ -4420,8 +4470,43 @@ function startJobworker(prof){
  const FIN='width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:15px var(--body);background:var(--card);color:inherit';
  const party=String(prof.party_name||'').toUpperCase();
  document.getElementById('asof').innerHTML=esc(title(party||prof.full_name))+' 🔑<br>Job worker';
- document.getElementById('band').textContent='Topller job worker app · you see only fabric sent to you · app v'+APP_V;
- nav.innerHTML='<button data-k="in" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Fabric to receive</button>';
+ document.getElementById('band').textContent='Topller job worker app · you see only your own fabric and job cards · app v'+APP_V;
+ nav.innerHTML='<button data-k="in" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Fabric to receive</button><button data-k="jc" aria-current="false" style="position:relative"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Job cards<span class="nb" style="display:none;position:absolute;top:2px;right:18%;background:var(--bad);color:#fff;border-radius:10px;font-size:11px;padding:0 6px"></span></button>';
+ /* ---- job cards (v130) ---- */
+ let J=null,jerr='',tab='in',open=null;
+ const STG=[['cut','Cutting done'],['stitch','Stitching'],['finish','Finishing'],['qc','Ready for QC']];const sIdx=s=>STG.findIndex(x=>x[0]===s);
+ async function loadJ(){try{const r=await sb.rpc('jobworker_jobcards');if(r.error)throw r.error;J=r.data||[];jerr='';}catch(e){J=[];jerr=e.message||String(e);}}
+ function setNav(){nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===tab?'page':'false'));const nb=(J||[]).filter(j=>!j.jw_stage).length;const bj=nav.querySelector('[data-k="jc"] .nb');if(bj){bj.textContent=nb||'';bj.style.display=nb?'':'none';}}
+ function jobHtml(j){const rows=[];(j.plan||[]).forEach(x=>(x.fits&&x.fits.length?x.fits:[{fit:'',pcs:x.pcs,sizes:{}}]).forEach((p,i)=>rows.push({sh:(x.shade_code?x.shade_code+' ':'')+title(x.shade),fit:title(p.fit),m:i?null:x.metres,rv:i?null:(j.recv||{})[(x.shade_code||'')+'|'+(x.shade||'')],sz:p.sizes||{},pcs:p.pcs})));
+  const sizes=[...new Set(rows.flatMap(r=>Object.keys(r.sz)))].sort((a,b)=>(parseFloat(a)||999)-(parseFloat(b)||999));const st=sIdx(j.jw_stage);
+  const TD='border:1px solid var(--line);padding:6px;text-align:center';
+  return `<button class="btn ghost" id="jcBack" style="align-self:flex-start;padding:7px 12px">‹ My job cards</button>
+  <div><h1>${esc(j.jc_no)} · Design ${esc(j.our_design||'')}</h1><div class="sub">${esc(j.quality||'')}${j.supplier?' · '+esc(title(j.supplier)):''}${j.pratham_no?' · Pratham '+esc(j.pratham_no):''}<br>${j.rate?'Rate ₹'+esc(j.rate)+'/pc · ':''}${j.due_date?'Due <b>'+dd(j.due_date)+'</b> · ':''}${nf(j.total_pcs)} pcs · ${j.m_per_pc||''} mtr/pc</div></div>
+  <div class="card" style="overflow-x:auto"><div class="t" style="font-weight:700;margin-bottom:6px">Cutting plan (pcs)</div><table style="border-collapse:collapse;width:100%;font-size:13px"><thead><tr style="background:var(--bg)"><th style="${TD};text-align:left">Shade</th><th style="${TD}">Fit</th><th style="${TD}">Fabric mtr</th>${sizes.map(z=>`<th style="${TD}">${esc(z)}</th>`).join('')}<th style="${TD}">Total</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td style="${TD};text-align:left;font-weight:600">${esc(r.sh)}</td><td style="${TD}">${esc(r.fit)}</td><td style="${TD}">${r.m!=null?nf(r.m)+(r.rv!=null&&+r.rv!==+r.m?`<br><span style="font-size:11px;color:var(--muted)">recd ${nf(r.rv)}</span>`:''):''}</td>${sizes.map(z=>`<td style="${TD}">${r.sz[z]||''}</td>`).join('')}<td style="${TD};font-weight:700">${nf(r.pcs)}</td></tr>`).join('')}
+  </tbody></table>${j.note?`<div class="sub" style="margin-top:6px">Note: ${esc(j.note)}</div>`:''}</div>
+  <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">Progress</div>
+   <div style="display:flex;gap:4px">${STG.map((s,i)=>`<div style="flex:1;display:flex;flex-direction:column;gap:4px"><div style="height:8px;border-radius:4px;background:${i<=st?'var(--good)':'var(--line)'}"></div><span style="font-size:11px;text-align:center;color:var(--muted)">${s[1]}</span></div>`).join('')}</div>
+   <div class="sub">${j.cut_pcs?'Cut '+nf(j.cut_pcs)+' pcs'+(j.rejected_pcs?' · rejected '+nf(j.rejected_pcs):''):''}${j.ready_pcs?' · ready for QC '+nf(j.ready_pcs)+' pcs':''}</div>
+   ${st<3?(()=>{const nx=STG[st+1];const pc=nx[0]==='cut'||nx[0]==='qc';return `${pc?`<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">${nx[0]==='cut'?'Pieces cut':'Pieces ready for QC'}<input id="jpP" inputmode="numeric" value="${nx[0]==='qc'?(j.cut_pcs?j.cut_pcs-(j.rejected_pcs||0):''):j.total_pcs}" style="${FIN}"></label>`:''}${nx[0]==='cut'?`<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">Rejected while cutting (if any)<input id="jpR" inputmode="numeric" style="${FIN}"></label>`:''}<input id="jpN" placeholder="Note (optional)" style="${FIN}"><button class="btn" id="jpGo" data-st="${nx[0]}" style="background:var(--good)">${nx[1]}${pc?' · save pcs':''}</button><div class="sub" id="jpMsg" style="color:var(--bad)"></div>`;})():'<div class="sub" style="color:var(--good);font-weight:600">Ready for QC. Topller will arrange QC and pickup.</div>'}
+  </div>
+  <button class="btn wa" id="jcPdf" style="width:100%">Job card PDF (print / WhatsApp)</button>`;}
+ function renderJobs(){if(J===null){V.innerHTML='<div class="sub">Loading…</div>';return;}
+  if(open){const j=J.find(x=>x.id===open);if(j){V.innerHTML=jobHtml(j);
+    document.getElementById('jcBack').onclick=()=>{open=null;renderJobs();};
+    document.getElementById('jcPdf').onclick=e=>sharePdf(()=>jcPdf(j),`Topller-${j.jc_no}.pdf`,`Topller job card ${j.jc_no} · Design ${j.our_design||''}`,e.target);
+    const b=document.getElementById('jpGo');if(b)b.onclick=async()=>{const g=x=>document.getElementById(x);const s=b.dataset.st;const p=g('jpP')?+g('jpP').value:null,rj=g('jpR')?+g('jpR').value||0:null;
+     if((s==='cut'||s==='qc')&&!(p>0)){g('jpMsg').textContent='Enter the pieces.';return;}b.disabled=true;
+     const r=await sb.rpc('jobworker_progress',{p_id:j.id,p_stage:s,p_pcs:p,p_rej:rj,p_note:g('jpN').value||null});if(r.error){b.disabled=false;g('jpMsg').textContent=r.error.message;return;}await loadJ();renderJobs();};
+    if(!j.jw_seen_at)sb.rpc('jobworker_seen',{p_id:j.id}).then(()=>{},()=>{});window.scrollTo(0,0);return;}open=null;}
+  const cur=J.filter(j=>j.jw_stage!=='qc'),old=J.filter(j=>j.jw_stage==='qc');
+  const row=j=>`<button class="card" data-jc="${j.id}" style="text-align:left;display:flex;flex-direction:column;gap:4px;width:100%;cursor:pointer;font:inherit;color:inherit"><span style="display:flex;justify-content:space-between;gap:8px;width:100%"><b style="font-size:16px">${esc(j.jc_no)} · Design ${esc(j.our_design||'')}</b><span class="pill ${j.jw_stage==='qc'?'p-good':j.jw_stage?'p-muted':'p-warn'}">${j.jw_stage?STG[sIdx(j.jw_stage)][1]:'New'}</span></span><span class="sub">${esc(j.quality||'')} · ${nf(j.total_pcs)} pcs${j.due_date?' · due '+dd(j.due_date):''}</span></button>`;
+  V.innerHTML=`<div><h1>My job cards</h1><div class="sub">Job cards approved by Topller for you. Open one to see the cutting plan, download the PDF and update progress.</div></div>
+  ${jerr?`<div class="card"><div class="sub" style="color:var(--bad)">${esc(jerr)}</div></div>`:''}${cur.map(row).join('')||'<div class="card"><div class="sub">No open job cards right now.</div></div>'}
+  ${old.length?`<div class="sub" style="font-weight:600;margin-top:8px">Done</div>${old.map(row).join('')}`:''}<button class="btn ghost" id="jcRef" style="width:100%">Refresh</button>`;
+  V.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>{open=+b.dataset.jc;renderJobs();});document.getElementById('jcRef').onclick=async()=>{await loadJ();renderJobs();setNav();};}
+ function show(){setNav();if(tab==='jc')renderJobs();else render();}
+ nav.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;tab=b.dataset.k;open=null;show();};
  let L=null,err='';
  async function load(){try{const r=await sb.rpc('jobworker_sends');if(r.error)throw r.error;L=r.data||[];err='';}catch(e){L=[];err=e.message||String(e);}}
  function render(){if(L===null){V.innerHTML='<div class="sub">Loading…</div>';return;}
@@ -4441,7 +4526,7 @@ function startJobworker(prof){
    if(!(m>0)){msg.textContent='Enter the quantity received.';return;}b.disabled=true;
    const r=await sb.rpc('jobworker_receive',{p_send:+id,p_m:m,p_note:n||null});if(r.error){b.disabled=false;msg.textContent=r.error.message;return;}await load();render();});
   document.getElementById('jwRef').onclick=async()=>{await load();render();};}
- render();load().then(render);
+ render();load().then(()=>{if(tab==='in')render();});loadJ().then(()=>{setNav();if(location.hash.includes('jc'))tab='jc';show();});
 }
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 /* auto-update: when a newer app version is uploaded, reload once (checked on open and whenever the app comes back to the screen) */
