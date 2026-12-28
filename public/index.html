@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=130;
+const APP_V=131;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -4476,7 +4476,7 @@ function startJobworker(prof){
  let J=null,jerr='',tab='in',open=null;
  const STG=[['cut','Cutting done'],['stitch','Stitching'],['finish','Finishing'],['qc','Ready for QC']];const sIdx=s=>STG.findIndex(x=>x[0]===s);
  async function loadJ(){try{const r=await sb.rpc('jobworker_jobcards');if(r.error)throw r.error;J=r.data||[];jerr='';}catch(e){J=[];jerr=e.message||String(e);}}
- function setNav(){nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===tab?'page':'false'));const nb=(J||[]).filter(j=>!j.jw_stage).length;const bj=nav.querySelector('[data-k="jc"] .nb');if(bj){bj.textContent=nb||'';bj.style.display=nb?'':'none';}}
+ function setNav(){const off=/does not exist|could not find|schema cache/i.test(jerr);const jb=nav.querySelector('[data-k="jc"]');if(jb)jb.style.display=off?'none':'';if(off&&tab==='jc')tab='in';nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===tab?'page':'false'));const nb=(J||[]).filter(j=>!j.jw_stage).length;const bj=nav.querySelector('[data-k="jc"] .nb');if(bj){bj.textContent=nb||'';bj.style.display=nb?'':'none';}}
  function jobHtml(j){const rows=[];(j.plan||[]).forEach(x=>(x.fits&&x.fits.length?x.fits:[{fit:'',pcs:x.pcs,sizes:{}}]).forEach((p,i)=>rows.push({sh:(x.shade_code?x.shade_code+' ':'')+title(x.shade),fit:title(p.fit),m:i?null:x.metres,rv:i?null:(j.recv||{})[(x.shade_code||'')+'|'+(x.shade||'')],sz:p.sizes||{},pcs:p.pcs})));
   const sizes=[...new Set(rows.flatMap(r=>Object.keys(r.sz)))].sort((a,b)=>(parseFloat(a)||999)-(parseFloat(b)||999));const st=sIdx(j.jw_stage);
   const TD='border:1px solid var(--line);padding:6px;text-align:center';
