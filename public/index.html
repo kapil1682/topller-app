@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=126;
+const APP_V=127;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -3671,8 +3671,9 @@ const flab=l=>(l.shade_code||'')+' '+title(l.shade||'')+(l.sup_shade_no?' · sup
 function sentFor(o,code,shade){return FB.sends.filter(s=>s.order_id===o.id&&s.status!=='cancelled'&&(s.shade_code===code||(!s.shade_code&&s.shade===shade))).reduce((a,s)=>a+(+(s.status==='dispatched'?s.sent_m:s.metres)||0),0);}
 function fabOrderRow(o){const m=(o.fabric_order_lines||[]).reduce((a,l)=>a+ +l.metres,0);
  return `<div class="row click" data-fo="${o.id}" tabindex="0"><div class="main"><div class="t">${esc(o.fo_no||'')} · ${o.our_design?'<b>'+esc(o.our_design)+'</b> · ':''}${esc(o.quality)} · ${esc(title(o.supplier))}</div>
- <div class="s">${(o.fabric_order_lines||[]).map(l=>esc((l.shade_code||'')+' '+title(l.shade||''))).join(', ')} · by ${esc(o.created_by_name||'')}${o.salesman&&String(o.salesman).toUpperCase()!==String(o.created_by_name||'').toUpperCase()?' for <b>'+esc(title(o.salesman))+'</b>':''} · ${new Date(o.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</div></div>
- <div class="r"><b>${nf(m)} ${ou(o)}</b>${o.direct?'<span class="pill p-muted">At factory · direct entry</span>':''}${o.sup_accepted_at?'<span class="pill p-good">Supplier accepted</span>':''}<span class="pill ${FBST[o.status][1]}">${FBST[o.status][0]}</span>${o.status==='approved'&&!o.our_design?'<span class="pill p-warn">Give design no.</span>':''}${o.status==='approved'?`<span class="s" style="font-size:12px">${esc(FSTAT[o.fab_status]||'')}${o.fab_status==='production'&&o.ready_date?' · '+dmy(o.ready_date):''}</span>`:''}</div></div>`;}
+ <div class="s">${(o.fabric_order_lines||[]).map(l=>esc((l.shade_code||'')+' '+title(l.shade||''))).join(', ')} · by ${esc(o.created_by_name||'')}${o.salesman&&String(o.salesman).toUpperCase()!==String(o.created_by_name||'').toUpperCase()?' for <b>'+esc(title(o.salesman))+'</b>':''} · ${new Date(o.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</div>
+ <div style="display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:6px"><span class="pill ${FBST[o.status][1]}">${FBST[o.status][0]}</span>${o.direct?'<span class="pill p-muted">At factory · direct entry</span>':''}${o.sup_accepted_at?'<span class="pill p-good">Supplier accepted</span>':''}${o.status==='approved'&&!o.our_design?'<span class="pill p-warn">Give design no.</span>':''}${o.status==='approved'?`<span class="s" style="font-size:12px">${esc(FSTAT[o.fab_status]||'')}${o.fab_status==='production'&&o.ready_date?' · '+dmy(o.ready_date):''}</span>`:''}</div></div>
+ <div class="r" style="flex:0 0 auto;white-space:nowrap"><b>${nf(m)} ${ou(o)}</b></div></div>`;}
 function fabSendRow(s,withOrder){const o=FB.list.find(x=>x.id===s.order_id)||{};
  return `<div class="row" style="flex-wrap:wrap"><div class="main"><div class="t">${withOrder?esc((o.fo_no||'')+' · '+(o.our_design?'Design '+o.our_design:o.quality)+' · '):''}${esc((s.shade_code||'')+' '+title(s.shade||''))} · ${nq(s.metres)} ${ou(o)} → ${esc(title(s.to_party))}</div>
  <div class="s">${withOrder?esc(title(o.supplier||''))+' · ':''}by ${esc(s.created_by_name||'')}${s.note?' · '+esc(s.note):''}${s.status==='dispatched'?` · sent ${nq(s.sent_m)} mtr${s.challan?' · challan '+esc(s.challan):''} · ${new Date(s.dispatched_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}`:''}</div></div>
