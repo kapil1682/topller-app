@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=128;
+const APP_V=129;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -3680,7 +3680,7 @@ function fabSendRow(s,withOrder){const o=FB.list.find(x=>x.id===s.order_id)||{};
  <div class="r"><span class="pill ${SDST[s.status][1]}">${SDST[s.status][0]}</span>${s.doc_path?`<a href="#" data-fdoc="${esc(s.doc_path)}" style="font-size:12px">Challan photo</a>`:''}</div>
  ${isOwn&&s.status==='approval'?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%"><button class="btn" data-sok="${s.id}" style="background:var(--good)">Approve send</button><button class="btn ghost" data-sno="${s.id}">Cancel</button></div>`:''}
  ${s.recv_m!=null?`<div class="s" style="width:100%;color:${+s.recv_m<+(s.sent_m||s.metres)?'var(--warn)':'var(--good)'}">✓ GRN at job worker: ${nq(s.recv_m)} mtr received${+s.recv_m<+(s.sent_m||s.metres)?' · '+nq((s.sent_m||s.metres)-s.recv_m)+' mtr short':''} · ${esc(s.recv_by||'')} ${new Date(s.recv_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}${s.recv_note?' · '+esc(s.recv_note):''}</div>${+s.recv_m<+(s.sent_m||s.metres)?(s.sup_reply?`<div class="s" style="width:100%;color:var(--ink)"><b>Supplier replied:</b> ${esc(s.sup_reply)} · ${new Date(s.sup_reply_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</div>`:`<div class="s" style="width:100%">Supplier sees this short in their app. <a href="#" data-fshort="${s.id}">Also tell them on WhatsApp</a></div>`):''}`
- :['approved','dispatched'].includes(s.status)?`<div style="display:flex;gap:8px;width:100%;align-items:center"><input data-rcm="${s.id}" inputmode="decimal" value="${esc(s.sent_m||s.metres)}" aria-label="Metres received" style="width:90px;${FIN}"><button class="btn ghost" data-rcv="${s.id}" style="flex:1">GRN · job worker received</button></div>`:''}</div>`;}
+ :['approved','dispatched'].includes(s.status)?`<div style="display:flex;gap:8px;width:100%;align-items:center"><input data-rcm="${s.id}" inputmode="decimal" value="${esc(s.sent_m||s.metres)}" aria-label="Metres received" style="width:90px;${FIN}"><button class="btn ghost" data-rcv="${s.id}" style="flex:1">GRN · job worker received</button></div>`:''}${isOwn&&s.recv_m!=null?`<button class="btn ghost" data-rcundo="${s.id}" style="width:100%;margin-top:6px">Undo GRN (entered by mistake)</button>`:''}</div>`;}
 Object.assign(VIEWS,{
 fabric(){if(FB.list===null){loadFab().then(()=>{if(location.hash==='#fabric')go('fabric');});return '<div class="sub">Loading fabric orders…</div>';}
  const segs=[['approval','Waiting approval'],['changes','Change asked'],['approved','Approved'],['closed','Closed']];
@@ -3940,6 +3940,10 @@ function bindFabSends(root,re){root.querySelectorAll('[data-fshort]').forEach(a=
  if(!ok&&!confirm('Cancel this send instruction?'))return;b.disabled=true;
  try{const r=await SB.rpc('fabric_decide',{p_kind:'send',p_id:id,p_ok:ok,p_note:null});if(r.error)throw r.error;await loadFab();re();}catch(e){alert(e.message||String(e));b.disabled=false;}});
  root.querySelectorAll('[data-fdoc]').forEach(a=>a.onclick=e=>{e.preventDefault();fabOpenDoc(a.dataset.fdoc);});
+ root.querySelectorAll('[data-rcundo]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.rcundo;const s=FB.sends.find(x=>x.id===id);if(!s)return;const o=FB.list.find(x=>x.id===s.order_id)||{};
+  const jc=(FB.jobs||[]).some(j=>j.order_id===s.order_id&&j.status!=='cancelled');
+  if(!confirm(`Undo the GRN of ${nq(s.recv_m)} mtr ${(s.shade_code||'')+' '+title(s.shade||'')} at ${title(s.to_party)} (${o.fo_no||''})?${jc?'\n\nA job card already exists on this order; check its metres after this.':''}\n\nThe line goes back to "not received".`))return;
+  b.disabled=true;try{const r=await SB.from('fabric_sends').update({recv_m:null,recv_by:null,recv_at:null,recv_note:null}).eq('id',id).select('id');if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error('Not allowed for this login.');await loadFab();re();}catch(e){alert(e.message||String(e));b.disabled=false;}});
  root.querySelectorAll('[data-rcv]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.rcv;const m=+root.querySelector(`[data-rcm="${id}"]`).value;if(!(m>0)){alert('Enter the metres the job worker received.');return;}
   const s=FB.sends.find(x=>x.id===id);let note=null;if(s&&m<+(s.sent_m||s.metres)){note=prompt(`${nf((s.sent_m||s.metres)-m)} mtr less than sent. Reason (optional):`,'');if(note===null)return;}
   b.disabled=true;try{const r=await SB.from('fabric_sends').update({recv_m:m,recv_by:OPTS.name,recv_at:new Date().toISOString(),recv_note:note||null}).eq('id',id);
