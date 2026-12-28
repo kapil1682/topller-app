@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=127;
+const APP_V=128;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -3844,8 +3844,14 @@ function openFabEdit(id){const o=FB.list.find(x=>x.id===id);if(!o)return;const s
      r=l.id?await SB.from('fabric_order_lines').update(row).eq('id',l.id):await SB.from('fabric_order_lines').insert(Object.assign({order_id:o.id},row));if(r.error)throw r.error;}
     await loadFab();openFab(o.id);}catch(e){g('feSave').disabled=false;say((e.message||String(e)).replace(/new row violates row-level security policy.*/,'Not allowed: this order is approved, ask Kapil.'));}};};
  draw();}
+function fabSendText(o,rows,to,note){const tot=rows.reduce((a,r)=>a+(+r.m||0),0);
+ return `Topller Lifestyle Fashions · Send fabric to job worker\nOrder ${o.fo_no} · Quality: ${o.quality}${o.our_design?' · our design '+o.our_design:''}\n`+
+  rows.map(r=>`Your shade ${r.sup||'?'} (our ${r.code||''} ${title(r.shade||'')}): ${nf(r.m)} ${ou(o)}`).join('\n')+
+  `\nTotal: ${nf(tot)} ${ou(o)}\nDeliver to: ${title(to)}${note?'\nNote: '+note:''}\nPlease send with challan and mark dispatch in the Topller supplier app.`;}
+function fabSendTextAll(o){const S=FB.sends.filter(s=>s.order_id===o.id&&s.status==='approved');const by={};S.forEach(s=>{(by[s.to_party]=by[s.to_party]||[]).push(s);});
+ return Object.entries(by).map(([to,L])=>fabSendText(o,L.map(s=>{const l=(o.fabric_order_lines||[]).find(x=>x.id===s.line_id)||{};return {sup:l.sup_shade_no,code:s.shade_code,shade:s.shade,m:+s.metres};}),to,[...new Set(L.map(s=>s.note).filter(Boolean))].join(' · '))).join('\n\n');}
 function fabOrderText(o){return `Topller Lifestyle Fashions · Fabric order ${o.fo_no}\nQuality: ${o.quality}${o.width?' · width '+o.width:''}${o.rate?' · rate ₹'+o.rate+'/'+ou(o):''}\n`+
- (o.fabric_order_lines||[]).map(l=>`Your shade ${l.sup_shade_no||'?'} (our ${l.shade_code||''} ${title(l.shade||'')}): ${l.metres} ${ou(o)}${l.sample_qty?' + sample '+l.sample_qty+' '+ou(o):''}`).join('\n')+`\nTotal: ${nf((o.fabric_order_lines||[]).reduce((a,l)=>a+ +l.metres,0))} ${ou(o)}${(o.fabric_order_lines||[]).some(l=>l.sample_qty)?'\nPlease send the sample yardage first.':''}\nPlease update ready status in the Topller supplier app. Send fabric only against approved send instructions.`;}
+ (o.fabric_order_lines||[]).map(l=>`Your shade ${l.sup_shade_no||'?'} (our ${l.shade_code||''} ${title(l.shade||'')}): ${l.metres} ${ou(o)}${l.sample_qty&&!FB.sends.some(s=>s.order_id===o.id)?' + sample '+l.sample_qty+' '+ou(o):''}`).join('\n')+`\nTotal: ${nf((o.fabric_order_lines||[]).reduce((a,l)=>a+ +l.metres,0))} ${ou(o)}${(o.fabric_order_lines||[]).some(l=>l.sample_qty)&&!FB.sends.some(s=>s.order_id===o.id)?'\nPlease send the sample yardage first.':''}\nPlease update ready status in the Topller supplier app. Send fabric only against approved send instructions.`;}
 function openFab(id){const o=FB.list.find(x=>x.id===id);if(!o)return;const sh=document.getElementById('sheet');
  const edit=(o.status==='changes'&&!isOwn)||(isOwn&&['approval','changes'].includes(o.status));
  const LN=(o.fabric_order_lines||[]).slice().sort((a,b)=>(a.swatch||0)-(b.swatch||0));const sends=FB.sends.filter(s=>s.order_id===o.id);
@@ -3876,7 +3882,8 @@ function openFab(id){const o=FB.list.find(x=>x.id===id);if(!o)return;const sh=do
   <div class="sub" id="fsCap" style="font-size:12px"></div>
   <input id="fsNote" placeholder="Note (optional)" style="${FIN}">
   <button class="btn" id="fsAdd">Send to supplier</button></div>
-  <button class="btn wa" id="foWa" style="width:100%">Send order to supplier on WhatsApp</button>`:''}
+  ${sends.some(s=>s.status==='approved')?'<button class="btn wa" id="foWaS" style="width:100%;margin-bottom:8px">Send fabric call-off to supplier on WhatsApp</button>':''}
+  <button class="btn ${sends.length?'ghost':'wa'}" id="foWa" style="width:100%">Send order to supplier on WhatsApp</button>`:''}
  ${isOwn&&o.status==='approved'?`<button class="btn ghost" id="foClose" style="width:100%;margin-top:8px">Close order (all fabric received)</button>`:''}
  <div class="sub" id="foMsg" style="color:var(--bad)"></div><button class="btn ghost" id="closeS" style="width:100%">Close</button>`;
  document.getElementById('sheetBg').classList.add('open');const g=x=>document.getElementById(x);const say=t=>{g('foMsg').textContent=t;};
@@ -3915,9 +3922,9 @@ function openFab(id){const o=FB.list.find(x=>x.id===id);if(!o)return;const sh=do
   g('fsAdd').disabled=true;const note=g('fsNote').value||'';
   try{const rows=pick.map(p=>({order_id:o.id,line_id:p.l.id,shade_code:p.l.shade_code,shade:p.l.shade,metres:p.m,to_party:to,note:g('fsNote').value||null,created_by_name:OPTS.name,status:'approved',decided_by_name:OPTS.name,decided_at:new Date().toISOString()}));
    const r=await SB.from('fabric_sends').insert(rows);if(r.error)throw r.error;await loadFab();openFab(o.id);
-   if(confirm('Sent to '+title(o.supplier)+' in their app. Also tell them on WhatsApp?'))shareText(`Topller send instruction · ${o.fo_no} · quality ${o.quality}\n`+pick.map(p=>`Your shade ${p.l.sup_shade_no||'?'} (our ${p.l.shade_code} ${title(p.l.shade)}): ${p.m} mtr`).join('\n')+`\nDeliver to: ${title(to)}${note?'\nNote: '+note:''}\nPlease mark dispatch in the Topller supplier app.`);
+   if(confirm('Sent to '+title(o.supplier)+' in their app. Also tell them on WhatsApp?'))shareText(fabSendText(o,pick.map(p=>({sup:p.l.sup_shade_no,code:p.l.shade_code,shade:p.l.shade,m:p.m})),to,note));
   }catch(e){g('fsAdd').disabled=false;say(e.message||String(e));}};
- if(g('foWa'))g('foWa').onclick=()=>shareText(fabOrderText(o));
+ if(g('foWa'))g('foWa').onclick=()=>shareText(fabOrderText(o));if(g('foWaS'))g('foWaS').onclick=()=>shareText(fabSendTextAll(o));
  if(g('foEdit'))g('foEdit').onclick=()=>openFabEdit(o.id);
  if(g('foCut'))g('foCut').onclick=()=>{CP.fits=null;CP.met={};openCut(o.id);};
  if(g('foDes'))g('foDes').oninput=()=>{const m=desCheck(g('foDes').value.trim(),o);g('foDesMsg').textContent=m[0];g('foDesMsg').style.color=m[1];};
