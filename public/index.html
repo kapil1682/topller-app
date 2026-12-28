@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=125;
+const APP_V=126;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -432,7 +432,7 @@ function barsSVG(data,{h=150,fmt=inr,hi=-1,color='var(--accent)'}={}){
 let CURV=null,IN_BOOT=true;
 function go(k,fromPop){try{if(!fromPop&&CURV&&k!==CURV&&!IN_BOOT)history.pushState({tp:'v',k},'','#'+k);else history.replaceState({tp:'v',k},'','#'+k);}catch(e){}CURV=k;nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));
  /* same fabric-order step re-drawn (after a tap or a typed value): stay where the user was instead of jumping to the top */
- const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack','cheques','rstock','payreq'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
+ const fsig=()=>{try{return k==='fabnew'&&FB.draft?'fabnew:'+FB.draft.step:k;}catch(e){return k;}};const sig=fsig();const keep=(sig.startsWith('fabnew:')||['expotags','fitsets','ptargets','exhibits','extrack','cheques','rstock','payreq','fabdirect'].includes(k))&&V.dataset.sig===sig;const vs=V.scrollTop,ws=window.scrollY,ae=document.activeElement,aid=ae&&ae.id;
  V.innerHTML=VIEWS[k]();V.dataset.sig=fsig();
  if(keep){V.scrollTop=vs;window.scrollTo(0,ws);}else V.scrollTop=0;bind(k);
  if(keep&&aid){const el=document.getElementById(aid);if(el&&el.focus&&/INPUT|TEXTAREA/.test(el.tagName)){try{el.focus({preventScroll:true});}catch(e){}}}}
@@ -3672,7 +3672,7 @@ function sentFor(o,code,shade){return FB.sends.filter(s=>s.order_id===o.id&&s.st
 function fabOrderRow(o){const m=(o.fabric_order_lines||[]).reduce((a,l)=>a+ +l.metres,0);
  return `<div class="row click" data-fo="${o.id}" tabindex="0"><div class="main"><div class="t">${esc(o.fo_no||'')} · ${o.our_design?'<b>'+esc(o.our_design)+'</b> · ':''}${esc(o.quality)} · ${esc(title(o.supplier))}</div>
  <div class="s">${(o.fabric_order_lines||[]).map(l=>esc((l.shade_code||'')+' '+title(l.shade||''))).join(', ')} · by ${esc(o.created_by_name||'')}${o.salesman&&String(o.salesman).toUpperCase()!==String(o.created_by_name||'').toUpperCase()?' for <b>'+esc(title(o.salesman))+'</b>':''} · ${new Date(o.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</div></div>
- <div class="r"><b>${nf(m)} ${ou(o)}</b>${o.sup_accepted_at?'<span class="pill p-good">Supplier accepted</span>':''}<span class="pill ${FBST[o.status][1]}">${FBST[o.status][0]}</span>${o.status==='approved'&&!o.our_design?'<span class="pill p-warn">Give design no.</span>':''}${o.status==='approved'?`<span class="s" style="font-size:12px">${esc(FSTAT[o.fab_status]||'')}${o.fab_status==='production'&&o.ready_date?' · '+dmy(o.ready_date):''}</span>`:''}</div></div>`;}
+ <div class="r"><b>${nf(m)} ${ou(o)}</b>${o.direct?'<span class="pill p-muted">At factory · direct entry</span>':''}${o.sup_accepted_at?'<span class="pill p-good">Supplier accepted</span>':''}<span class="pill ${FBST[o.status][1]}">${FBST[o.status][0]}</span>${o.status==='approved'&&!o.our_design?'<span class="pill p-warn">Give design no.</span>':''}${o.status==='approved'?`<span class="s" style="font-size:12px">${esc(FSTAT[o.fab_status]||'')}${o.fab_status==='production'&&o.ready_date?' · '+dmy(o.ready_date):''}</span>`:''}</div></div>`;}
 function fabSendRow(s,withOrder){const o=FB.list.find(x=>x.id===s.order_id)||{};
  return `<div class="row" style="flex-wrap:wrap"><div class="main"><div class="t">${withOrder?esc((o.fo_no||'')+' · '+(o.our_design?'Design '+o.our_design:o.quality)+' · '):''}${esc((s.shade_code||'')+' '+title(s.shade||''))} · ${nq(s.metres)} ${ou(o)} → ${esc(title(s.to_party))}</div>
  <div class="s">${withOrder?esc(title(o.supplier||''))+' · ':''}by ${esc(s.created_by_name||'')}${s.note?' · '+esc(s.note):''}${s.status==='dispatched'?` · sent ${nq(s.sent_m)} mtr${s.challan?' · challan '+esc(s.challan):''} · ${new Date(s.dispatched_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}`:''}</div></div>
@@ -3688,6 +3688,7 @@ fabric(){if(FB.list===null){loadFab().then(()=>{if(location.hash==='#fabric')go(
  return `${isOwn?back:''}<div><h1>Fabric orders</h1><div class="sub">${isOwn?'Akram and Chirag prepare. Only you approve orders and send instructions.':'You prepare, Kapil approves. Suppliers send only what he approved.'}</div></div>
  ${FB.err?`<div class="card"><div class="sub" style="color:var(--bad)">${esc(FB.err)}</div></div>`:''}
  <button class="btn" data-fb="new" style="width:100%">+ New fabric order (photo of swatch card)</button>
+ ${FB.lists&&FB.lists.direct_on?'<button class="btn ghost" data-fb="direct" style="width:100%">+ Fabric already at factory (job card for old orders)</button>':''}
  ${sw.length?`<div class="card"><div class="t" style="font-weight:700">Send instructions waiting ${isOwn?'your ':''}approval (${sw.length})</div>${sw.map(s=>fabSendRow(s,true)).join('')}</div>`:''}
  ${(()=>{const J=(FB.jobs||[]).filter(j=>['approval','changes','approved'].includes(j.status));return J.length?`<div class="card"><div class="t" style="font-weight:700">Job cards</div>${J.map(jobRow).join('')}</div>`:'';})()}
  ${toSend.length?`<div class="card"><div class="t" style="font-weight:700">Approved, supplier still to send (${toSend.length})</div>${toSend.map(s=>fabSendRow(s,true)).join('')}</div>`:''}
@@ -3695,6 +3696,29 @@ fabric(){if(FB.list===null){loadFab().then(()=>{if(location.hash==='#fabric')go(
  <div class="card">${L.map(fabOrderRow).join('')||'<div class="sub">No orders here.</div>'}</div>
  <button class="btn ghost" data-fb="refresh" style="width:100%">Refresh</button>
  ${fabSumCard()}${isOwn?fabCapCard()+fabAccCard()+fabListCard():''}`;},
+fabdirect(){if(FB.list===null){loadFab().then(()=>go('fabdirect'));return '<div class="sub">Loading…</div>';}
+ const top=`<button class="btn ghost" data-go="fabric" style="align-self:flex-start;padding:7px 12px">‹ Fabric orders</button><div><h1>Fabric already at factory</h1><div class="sub">For fabric ordered before the app that is already received at a job worker. It is saved as received there, so you can make the job card straight away.</div></div>`;
+ if(!(FB.lists&&FB.lists.direct_on))return top+'<div class="card"><div class="sub">This option is switched off. Make a normal fabric order.</div></div>';
+ if(!FB.dd)FB.dd={supplier:'',quality:'',design:'',jw:'',date:new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10),rate:'',note:'',lines:[{code:'',shade:'',sup:'',m:''}]};const d=FB.dd;
+ const SUP=(FB.lists.suppliers||[]),JW=[...new Set([...((FB.lists.jobworkers)||[]),...FB.sends.map(s=>s.to_party)])].filter(Boolean).sort(),SH=fabShades();
+ const dc=desCheck(d.design,{id:-1,supplier:String(d.supplier||'').toUpperCase(),quality:d.quality});const tot=d.lines.reduce((a,l)=>a+(+l.m||0),0);
+ return `${top}<div class="card" style="display:flex;flex-direction:column;gap:10px">
+ ${fLbl('Supplier',`<select id="fdSup" style="${FIN}"><option value="">Choose supplier</option>${SUP.map(s=>`<option ${s===d.supplier?'selected':''}>${esc(s)}</option>`).join('')}<option value="+">+ Add supplier</option></select>`)}
+ ${fLbl('Supplier quality / design no.',`<input id="fdQ" value="${esc(d.quality)}" placeholder="e.g. Rover 4222" style="${FIN}">`)}
+ ${fLbl('Topller design no.',`<input id="fdD" value="${esc(d.design)}" placeholder="${esc(desSuggest()?'next free: '+desSuggest():'e.g. 9520')}" style="${FIN}">`)}
+ <div class="sub" id="fdDmsg" style="font-size:12px;color:${dc[1]}">${esc(dc[0])}</div>
+ ${fLbl('Factory / job worker where the fabric is',`<select id="fdJ" style="${FIN}"><option value="">Choose job worker</option>${JW.map(j=>`<option ${j===d.jw?'selected':''}>${esc(j)}</option>`).join('')}</select>`)}
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${fLbl('Received on',`<input id="fdDt" type="date" value="${esc(d.date)}" style="${FIN}">`)}${fLbl('Rate ₹ / mtr (if known)',`<input id="fdR" inputmode="decimal" value="${esc(d.rate)}" style="${FIN}">`)}</div>
+ <div class="sub" style="font-weight:600;margin-top:4px">Shades received</div>
+ ${d.lines.map((l,i)=>`<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1 1 180px">${fLbl('Our colour',`<select data-fdsh="${i}" style="${FIN}"><option value="">Choose colour no.</option>${SH.map(x=>`<option value="${esc(x.code+'|'+x.name)}" ${l.shade===x.name&&l.code===x.code?'selected':''}>${esc(x.code+' '+title(x.name))}</option>`).join('')}</select>`)}</div>
+  <div style="width:84px">${fLbl('Supplier no.',`<input data-fdsup="${i}" value="${esc(l.sup)}" style="${FIN}">`)}</div><div style="width:96px">${fLbl('Metres',`<input data-fdm="${i}" inputmode="decimal" value="${esc(l.m)}" style="${FIN}">`)}</div>
+  <button class="btn ghost" data-fddel="${i}" aria-label="Remove shade ${i+1}" style="min-height:44px">✕</button></div>`).join('')}
+ <button class="btn ghost" id="fdAdd">+ Add shade</button>
+ ${fLbl('Note (optional, e.g. Pratham GRN / challan no.)',`<input id="fdN" value="${esc(d.note)}" style="${FIN}">`)}
+ <div class="sub" id="fdTot"><b>${nf(tot)} mtr</b> in ${d.lines.filter(l=>+l.m>0).length} shade(s)</div>
+ <div class="sub" id="fdMsg" style="color:var(--bad)"></div>
+ <button class="btn" id="fdSave" style="background:var(--good)">Save · then make the job card</button></div>
+ <div class="sub" style="font-size:12px">No supplier alert is sent and the supplier does not see this entry. The job card still goes to Kapil for approval.</div>`;},
 fabnew(){if(FB.list===null){loadFab().then(()=>go('fabnew'));return '<div class="sub">Loading…</div>';}
  if(!FB.draft)FB.draft=fabNewDraft();const d=FB.draft;const steps=['1 Photo + colours','2 Supplier','3 Metres'];
  const top=`<button class="btn ghost" data-go="fabric" style="align-self:flex-start;padding:7px 12px">‹ Fabric orders</button><div><h1>New fabric order</h1></div>
@@ -3926,6 +3950,7 @@ function bindFabric(k){const g=x=>document.getElementById(x);
   V.querySelectorAll('[data-fo]').forEach(r=>{r.onclick=()=>openFab(+r.dataset.fo);r.onkeydown=e=>{if(e.key==='Enter')openFab(+r.dataset.fo);};});
   V.querySelectorAll('[data-fb="new"]').forEach(b=>b.onclick=()=>{if(!FB.draft)FB.draft=fabNewDraft();go('fabnew');});
   V.querySelectorAll('[data-fb="refresh"]').forEach(b=>b.onclick=async()=>{FB.mix=null;await loadFab();go('fabric');});
+  V.querySelectorAll('[data-fb="direct"]').forEach(b=>b.onclick=()=>go('fabdirect'));
   bindFabSends(V,()=>go('fabric'));
   V.querySelectorAll('[data-facc]').forEach(c=>c.onchange=async()=>{try{const r=await SB.rpc('fabric_list_set',{p_kind:'account',p_name:c.dataset.facc,p_on:c.checked});if(r.error)throw r.error;FB.lists=r.data||FB.lists;}catch(e){alert(e.message||String(e));c.checked=!c.checked;}});
   V.querySelectorAll('[data-fsum]').forEach(b=>b.onclick=()=>{FB.sumP=b.dataset.fsum;go('fabric');});
@@ -3938,6 +3963,30 @@ function bindFabric(k){const g=x=>document.getElementById(x);
   V.querySelectorAll('[data-jcap]').forEach(b=>b.onclick=async()=>{const p=b.dataset.jcap,c=(FB.jwl||{})[p]||{};const v=prompt(`Capacity of ${title(p)}: max pieces in hand at one time (0 = no limit)`,c.cap||'');if(v===null)return;
    try{const r=await SB.rpc('jw_capacity_set',{p_party:p,p_pcs:+v||0});if(r.error)throw r.error;FB.jwl[p]=r.data;go('fabric');}catch(e){alert(e.message||String(e));}});
   V.querySelectorAll('[data-faccv]').forEach(a=>a.onclick=e=>{e.preventDefault();fabShowLedger(a.dataset.faccv);});}
+ if(k==='fabdirect'&&FB.dd){const d=FB.dd;
+  if(g('fdSup'))g('fdSup').onchange=async e=>{if(e.target.value!=='+'){d.supplier=e.target.value;go('fabdirect');return;}
+   const n=(prompt('Supplier name exactly as in Pratham')||'').trim().toUpperCase();if(!n){go('fabdirect');return;}
+   try{const r=await SB.rpc('fabric_list_set',{p_kind:'suppliers',p_name:n,p_on:true});if(r.error)throw r.error;FB.lists=Object.assign({},FB.lists,r.data||{});d.supplier=n;}catch(er){alert(er.message||String(er));}go('fabdirect');};
+  if(g('fdQ'))g('fdQ').onchange=e=>{d.quality=e.target.value;go('fabdirect');};
+  if(g('fdD'))g('fdD').onchange=e=>{d.design=e.target.value.trim().toUpperCase();go('fabdirect');};
+  if(g('fdJ'))g('fdJ').onchange=e=>{d.jw=e.target.value;};
+  if(g('fdDt'))g('fdDt').onchange=e=>{d.date=e.target.value;};if(g('fdR'))g('fdR').oninput=e=>{d.rate=e.target.value;};if(g('fdN'))g('fdN').oninput=e=>{d.note=e.target.value;};
+  const tot=()=>{const t=d.lines.reduce((a,l)=>a+(+l.m||0),0);if(g('fdTot'))g('fdTot').innerHTML=`<b>${nf(t)} mtr</b> in ${d.lines.filter(l=>+l.m>0).length} shade(s)`;};
+  V.querySelectorAll('[data-fdsh]').forEach(s=>s.onchange=()=>{const [c,n]=(s.value||'|').split('|');Object.assign(d.lines[+s.dataset.fdsh],{code:c,shade:n||''});});
+  V.querySelectorAll('[data-fdsup]').forEach(i=>i.oninput=()=>{d.lines[+i.dataset.fdsup].sup=i.value;});
+  V.querySelectorAll('[data-fdm]').forEach(i=>i.oninput=()=>{d.lines[+i.dataset.fdm].m=i.value;tot();});
+  V.querySelectorAll('[data-fddel]').forEach(b=>b.onclick=()=>{d.lines.splice(+b.dataset.fddel,1);if(!d.lines.length)d.lines.push({code:'',shade:'',sup:'',m:''});go('fabdirect');});
+  if(g('fdAdd'))g('fdAdd').onclick=()=>{d.lines.push({code:'',shade:'',sup:'',m:''});go('fabdirect');};
+  if(g('fdSave'))g('fdSave').onclick=async()=>{const m=t=>{g('fdMsg').textContent=t;};
+   if(!d.supplier){m('Choose the supplier.');return;}if(!String(d.quality).trim()){m('Enter the supplier quality.');return;}if(!d.design){m('Enter the Topller design no.');return;}
+   const dc=desCheck(d.design,{id:-1,supplier:String(d.supplier).toUpperCase(),quality:d.quality});if(dc[2]&&!confirm(dc[0]+'\n\nSave anyway?'))return;
+   if(!d.jw){m('Choose the factory / job worker.');return;}const L=d.lines.filter(l=>+l.m>0);if(!L.length){m('Enter metres for at least one shade.');return;}
+   if(L.some(l=>!l.shade)){m('Choose our colour for every shade with metres.');return;}
+   const b=g('fdSave');b.disabled=true;b.textContent='Saving…';
+   try{const r=await SB.rpc('fabric_direct',{p:{supplier:d.supplier,quality:String(d.quality).trim(),our_design:d.design,job_worker:d.jw,recv_date:d.date,rate:d.rate,note:d.note,
+     lines:L.map(l=>({shade:l.shade,shade_code:l.code,sup_shade_no:l.sup,metres:+l.m}))}});if(r.error)throw r.error;
+    FB.dd=null;await loadFab();FB.seg='approved';go('fabric');openFab(r.data.id);
+   }catch(e){b.disabled=false;b.textContent='Save · then make the job card';m(e.message||String(e));}};}
  if(k!=='fabnew'||!FB.draft)return;const d=FB.draft;
  V.querySelectorAll('[data-fstep]').forEach(b=>b.onclick=()=>{d.step=+b.dataset.fstep;go('fabnew');});
  if(g('fnQ'))g('fnQ').oninput=e=>{d.quality=e.target.value;};
