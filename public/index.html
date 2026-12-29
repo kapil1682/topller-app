@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=131;
+const APP_V=132;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -2447,7 +2447,7 @@ VIEWS.team=function(){if(TM.data===null){loadTeam();return '<div class="sub">Loa
 /* ---------- ORDERS LIST ---------- */
 const OR={filter:'new',list:null,err:''};
 const canManage=['owner','office'].includes(OPTS.role);
-const ST={approval:['Waiting approval','p-bad'],new:['New','p-acc'],entered:['Entered','p-warn'],packing:['Packing','p-warn'],part:['Packing','p-warn'],dispatched:['Dispatched','p-acc'],booked:['Booked','p-good'],cancelled:['Cancelled','p-muted']};
+const ST={agent_review:[OPTS.role==='agent'?'Your approval needed':'With agent for approval','p-warn'],approval:['Waiting approval','p-bad'],new:['New','p-acc'],entered:['Entered','p-warn'],packing:['Packing','p-warn'],part:['Packing','p-warn'],dispatched:['Dispatched','p-acc'],booked:['Booked','p-good'],cancelled:['Cancelled','p-muted']};
 async function loadOrders(){OR.err='';const {data,error}=await SB.from('orders').select('*,order_lines(style,fit,shade,size,qty,mrp)').order('id',{ascending:false}).limit(300);
  if(error){OR.err=error.message;OR.list=[];}else OR.list=data||[];if(location.hash.slice(1)==='orders'||document.querySelector('[data-k="orders"][aria-current="page"]'))go('orders');}
 VIEWS.orders=function(){if(OR.list===null){loadOrders();return '<div class="sub">Loading orders…</div>';}
@@ -2457,7 +2457,7 @@ VIEWS.orders=function(){if(OR.list===null){loadOrders();return '<div class="sub"
  const plan=canManage?pickPlan():{};const nPick=Object.values(plan).filter(p=>p.pickPcs>0).length;
  return `<div><h1>Orders</h1><div class="sub">${canManage?'All orders from agents and sales staff':OPTS.role==='dealer'?'Orders for your shop (by you or our salesman)':'Orders you have booked'}</div></div>
  ${OR.err?`<div class="sub" style="color:var(--bad)">${esc(OR.err)}</div>`:''}${OR.msg?`<div class="card" style="border-left:4px solid var(--good)"><b>${esc(OR.msg)}</b></div>`:''}
- <div class="seg">${[...((OR.list||[]).some(o=>o.status==='approval')?[['approval','Waiting approval']]:[]),['new','New'],['entered','Entered'],['packing','Packing'],['dispatched','Dispatched'],['booked','Booked'],['all','All']].map(([k,l])=>`<button data-of="${k}" aria-pressed="${k===OR.filter}">${l} (${cnt(k)})</button>`).join('')}</div>
+ <div class="seg">${[...((OR.list||[]).some(o=>o.status==='agent_review')?[['agent_review',OPTS.role==='agent'?'Your approval':'With agent']]:[]),...((OR.list||[]).some(o=>o.status==='approval')?[['approval','Waiting approval']]:[]),['new','New'],['entered','Entered'],['packing','Packing'],['dispatched','Dispatched'],['booked','Booked'],['all','All']].map(([k,l])=>`<button data-of="${k}" aria-pressed="${k===OR.filter}">${l} (${cnt(k)})</button>`).join('')}</div>
  <div style="display:flex;gap:8px"><button class="btn ghost" data-or="refresh" style="flex:1">Refresh</button>${['owner','office','accounts'].includes(OPTS.role)?`<button class="btn ghost" data-or="csv" style="flex:1">Download sheet</button>`:''}${OPTS.role==='dealer'&&OR.list.length?`<button class="btn ghost" id="dlOrdXl" style="flex:1">⬇ My orders in Excel</button>`:''}</div>
  ${canManage&&nPick?`<button class="btn" data-or="picks" style="width:100%">Pick slips · ${nPick} open order${nPick>1?'s':''} · ${num(Object.values(plan).reduce((a,p)=>a+p.pickPcs,0))} pcs in stock</button>`:''}
  ${canManage&&OR.list.some(o=>o.event)?`<button class="btn" data-or="expo" style="width:100%;background:#6b4fa0;color:#fff">Exhibition bookings summary</button>`:''}
@@ -2939,7 +2939,7 @@ function bindPayreq(){const V=document.getElementById('view');if(!V)return;
   if(a==='cancel'){if(!confirm('Cancel this request?')){b.disabled=false;return;}const {error}=await SB.rpc('pay_req_cancel',{p_id:PRQ.id});
    if(error){alert(error.message);b.disabled=false;return;}PRQ.mode='list';PRQ.list=null;go('payreq');return;}
  });}
-function ordCanEdit(o){return ['new','approval'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
+function ordCanEdit(o){return ['new','approval','agent_review'].includes(o.status)&&!o.pratham_order_no&&(o.created_by===OPTS.uid||canManage);}
 function ordEdit(o){const P=PARTIES.find(p=>p.party_key===o.party_key)||{party_key:o.party_key,party:o.party,city:o.city,state:o.state};
  BK.party=P;BK.lines={};(o.order_lines||[]).forEach(l=>{const up=x=>String(x||'').toUpperCase();const s=STYLES[l.style+'|'+l.fit]||STYLE_LIST.find(x=>up(x.style)===up(l.style)&&up(x.fit)===up(l.fit))||{key:l.style+'|'+l.fit,style:l.style,fit:l.fit,mrp:l.mrp};
   const k=lineKey(s,l.shade,l.size);const x=BK.lines[k]||(BK.lines[k]={skey:s.key,style:l.style,fit:l.fit,shade:l.shade,size:l.size,mrp:l.mrp!=null?+l.mrp:s.mrp,qty:0});x.qty+=+l.qty||0;});
@@ -2981,6 +2981,10 @@ function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=
  sh.innerHTML=`<h2>${esc(o.order_no)} <small>${ST[o.status][0]}</small></h2><div class="sub">${esc(title(o.party))}, ${esc(title(o.city||''))} · booked by ${esc(o.created_by_name||'')}${o.salesman?' · salesman <b>'+esc(title(o.salesman))+'</b>':''}${o.agent?' · agent <b>'+esc(title(o.agent))+'</b>':''}</div>
  <div class="card">${Object.entries(grp).map(([g,ls])=>`<div class="row"><div class="main"><div class="t">${esc(title(g))}</div><div class="s">${ls.sort((a,b)=>SZORD(a.size)-SZORD(b.size)).map(l=>esc(l.size)+'×'+l.qty).join('  ')}</div></div><div class="r"><b>${ls.reduce((a,l)=>a+l.qty,0)} pcs</b></div></div>`).join('')}</div>
  <div class="sub">Total ${num(o.total_pcs)} pcs · ${inr(o.total_mrp)} at MRP${o.remarks?' · Remarks: '+esc(o.remarks):''}</div>
+ ${['agent_review','approval'].includes(o.status)&&o.approval_reason?`<div class="sub" style="color:var(--bad)">On hold: ${esc(o.approval_reason)}</div>`:''}
+ ${o.agent_at?`<div class="card" style="border-left:4px solid ${o.agent_ok?'var(--good)':'var(--bad)'}"><b>Agent ${o.agent_ok?'approves':'rejects'}</b> · ${esc(title(o.agent_by||''))} · ${dmy(o.agent_at)}<div class="s">${esc(o.agent_note||'')}</div></div>`:''}
+ ${o.status==='agent_review'&&OPTS.role==='agent'?`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b>Your approval is needed</b><div class="sub">This party has old dues. Write why the order should or should not go ahead (payment promise, cheque, etc.). Kapil takes the final decision after you.</div><textarea id="agN" rows="3" placeholder="Your comment for Kapil" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit"></textarea><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="agOk" style="background:var(--good)">Approve · send to Kapil</button><button class="btn ghost" id="agNo" style="color:var(--bad)">Reject · send to Kapil</button></div><div class="sub" id="agMsg" style="color:var(--bad)"></div></div>`:''}
+ ${o.status==='agent_review'&&OPTS.role!=='agent'?`<div class="sub">Waiting for the party's agent to approve or reject. It comes to Kapil after that.</div>`:''}
  ${o.edit_log?`<div class="sub" style="font-size:12px;white-space:pre-line;background:#f3f5f8;border-radius:8px;padding:6px 8px">✏️ ${esc(o.edit_log)}</div>`:''}
  ${ordCanEdit(o)?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="oEdit">✏️ Edit order</button>${OR.list.some(x=>x.id!==o.id&&x.party_key===o.party_key&&ordCanEdit(x))?'<button class="btn ghost" id="oClub">🔗 Club with another order</button>':''}</div>`:''}
  ${['owner','office','accounts'].includes(OPTS.role)&&(o.order_lines||[]).length?'<button class="btn ghost" id="oBcx" style="width:100%">⬇ Barcode Excel (for Pratham)</button>':''}
@@ -3004,6 +3008,11 @@ function openOrder(id){const o=OR.list.find(x=>x.id===id);if(!o)return;const sh=
  orderProgress(o);
  {const pb=document.getElementById('oPick');if(pb)pb.onclick=e=>{const pl=pickPlan()[o.id];sharePdf(async()=>pdfFromPngs(await pickSlipPngs(o,pl)),`Topller-pick-${o.order_no}.pdf`,`*Pick slip ${o.order_no}* · ${title(o.party)} · ${pl.pickPcs} pcs to pick`+(pl.shortPcs?` · ${pl.shortPcs} pcs not in stock`:''),e.target);};}
  {const xb=document.getElementById('oBcx');if(xb)xb.onclick=()=>ordBarcodeXl(o,xb);}
+ {const ad=async ok=>{const n=(document.getElementById('agN').value||'').trim(),m=document.getElementById('agMsg');if(!n){m.textContent='Write your comment for Kapil.';return;}
+   if(!ok&&!confirm('Reject this order? It still goes to Kapil with your comment.'))return;document.getElementById('agOk').disabled=document.getElementById('agNo').disabled=true;
+   const r=await SB.rpc('agent_decide_order',{p_order_no:o.order_no,p_ok:ok,p_note:n});if(r.error){m.textContent=r.error.message;document.getElementById('agOk').disabled=document.getElementById('agNo').disabled=false;return;}
+   OR.msg=o.order_no+': sent to Kapil with your comment.';closeSheet();await loadOrders();go('orders');};
+  const a1=document.getElementById('agOk'),a2=document.getElementById('agNo');if(a1)a1.onclick=()=>ad(true);if(a2)a2.onclick=()=>ad(false);}
  {const eb=document.getElementById('oEdit');if(eb)eb.onclick=()=>ordEdit(o);const cb=document.getElementById('oClub');if(cb)cb.onclick=()=>ordClub(o);}
  sh.querySelectorAll('[data-ost]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await SB.from('orders').update({status:b.dataset.ost,updated_at:new Date().toISOString()}).eq('id',o.id);
   if(error){document.getElementById('oerr').textContent=error.message;b.disabled=false;return;}o.status=b.dataset.ost;closeSheet();go('orders');});}
@@ -3312,9 +3321,11 @@ tools(){if(APPR===null)loadAppr().then(()=>{if(location.hash==='#tools')go('tool
  <div class="tiles">${L.map(([k,l,d])=>`<button class="tile" data-go="${k}"><span class="k">${esc(d)}</span><span style="font-weight:700;font-size:15px">${esc(l)}${k==='approvals'&&APPR&&APPR.length?` <span class="pill p-bad">${APPR.length}</span>`:''}${k==='fabric'&&fabWaiting()?` <span class="pill p-bad">${fabWaiting()}</span>`:''}${k==='complaints'&&RT.cmp&&RT.cmp.some(c=>c.status!=='solved')?` <span class="pill p-bad">${RT.cmp.filter(c=>c.status!=='solved').length}</span>`:''}</span></button>`).join('')}</div>`;},
 
 approvals(){if(APPR===null){loadAppr().then(()=>go('approvals'));return '<div class="sub">Loading…</div>';}
+ const withAg=(OR.list||[]).filter(o=>o.status==='agent_review');
  return `${head('Approvals',APPR.length?APPR.length+' order'+(APPR.length>1?'s':'')+' waiting':'Nothing waiting')}
+ ${withAg.length?`<div class="card"><div class="t" style="font-weight:700">With agents (${withAg.length})</div><div class="sub">Waiting for the party's agent first; they come here after the agent decides.</div>${withAg.map(o=>`<div class="s">${esc(o.order_no||'')} · ${esc(title(o.party))} · ${nf(o.total_pcs)} pcs · agent ${esc(title((PBYK[o.party_key]||{}).agent||o.agent||''))}</div>`).join('')}</div>`:''}
  ${APPR.map(o=>{const p=PBYK[o.party_key]||{};return `<div class="card"><div class="row"><div class="main"><div class="t">${esc(title(o.party))}</div><div class="s">${esc(o.order_no||'')} · ${esc(o.created_by_name||'')} · ${nf(o.total_pcs)} pcs · ${inr(o.total_mrp)} MRP</div></div></div>
-  <div class="s" style="color:var(--bad)">${esc(o.approval_reason||'Old dues')}</div>${p.bal?`<div class="s">Total pending ${inr(p.bal)} · over 90 days ${inr(p.od90)}</div>`:''}
+  <div class="s" style="color:var(--bad)">${esc(o.approval_reason||'Old dues')}</div>${o.agent_at?`<div class="s" style="margin-top:4px;padding:6px 8px;border-radius:8px;background:${o.agent_ok?'#e8f5ee':'#fdecec'}"><b>Agent ${o.agent_ok?'approves':'rejects'}</b> (${esc(title(o.agent_by||''))}): ${esc(o.agent_note||'')}</div>`:''}${p.bal?`<div class="s">Total pending ${inr(p.bal)} · over 90 days ${inr(p.od90)}</div>`:''}
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-ap="${esc(o.order_no)}" style="background:var(--good)">Approve</button><button class="btn ghost" data-rj="${esc(o.order_no)}">Reject</button></div></div>`;}).join('')||'<div class="card"><div class="sub">When an agent books for a party with old dues, the order waits here for you or accounts.</div></div>'}`;},
 
 promises(){if(PROM===null){Promise.all([loadProm(),OPS===null?loadOps():0]).then(()=>go('promises'));return '<div class="sub">Loading…</div>';}
