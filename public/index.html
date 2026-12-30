@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=132;
+const APP_V=133;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -297,6 +297,8 @@ async function boot(){
   const {data:prof,error:pe}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(pe||!prof||!prof.active){await sb.auth.signOut();showLogin('Your login is not active. Please contact the Topller office.');return;}
   window.__dealer=prof.role==='dealer';pushBoot();
+  if(prof.role==='warehouse'){showApp();startWarehouse(prof,session.user.id);return;}
+  if(['owner','office'].includes(prof.role)){let w=null;try{w=sessionStorage.getItem('tp_wh');}catch(e){}if(w){showApp();startWarehouse(prof,session.user.id);return;}}
   if(prof.role==='supplier'){showApp();startSupplier(prof,session.user.id);return;}
   if(prof.role==='jobworker'){showApp();startJobworker(prof);return;}
   if(!TABS[prof.role]){showLogin('This app does not have screens for your role yet.');return;}
@@ -3292,6 +3294,7 @@ const TOOL_LIST=[
  ['targets','Agent targets','Sales, collection, commission',['owner','accounts']],
  ['profit','Profit','Per design and per party',['owner']],
  ['fabric','Fabric orders','Swatch cards, suppliers, send approvals',['owner']],
+ ['whgo','Dahanu warehouse','Give work, team board, re-check photos',['owner','office']],
  ['exhibits','Exhibitions','Open an exhibition: name, city, dates',['owner','office']],
  ['expotags','QR tags for folders','Exhibition tags, one per design',['owner','office']],
  ['fitsets','Exhibition sets','Suggested sets per fit (no job card)',['owner']],
@@ -3315,6 +3318,7 @@ const TOOL_LIST=[
  ['rstock','Shop stock','Upload a shop\'s stock Excel, see what to refill',['owner','office','accounts']],
  ['tset','Settings','Approval rule, costs, commission',['owner','accounts']]];
 Object.assign(VIEWS,{
+whgo(){try{sessionStorage.setItem('tp_wh','1');}catch(e){}setTimeout(()=>location.reload(),50);return '<div class="sub">Opening Dahanu warehouse…</div>';},
 tools(){if(APPR===null)loadAppr().then(()=>{if(location.hash==='#tools')go('tools');});
  const L=TOOL_LIST.filter(t=>t[3].includes(ROLE));
  return `<div><h1>Tools</h1><div class="sub">Owner screens built from Pratham data${OPS&&OPS.opsCost?'':' · loads on first open'}</div></div>
@@ -4473,6 +4477,188 @@ function startSupplier(prof,uid){
  render();load().then(()=>{if(S.orders.some(o=>(o.sends||[]).some(s=>s.status==='approved')))S.tab='send';render();});
 }
 /* ================= JOB WORKER APP (v56): fabric coming to me, GRN ================= */
+/* ===== Dahanu warehouse app (v133): heads give work, team does it; re-check with photos before inward ===== */
+function startWarehouse(prof,uid){
+ const V=document.getElementById('view'),nav=document.getElementById('nav');document.getElementById('mic').classList.add('hidden');
+ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const title=s=>String(s||'').toLowerCase().replace(/\b([a-z])/g,m=>m.toUpperCase());const nf=v=>(+v||0).toLocaleString('en-IN');
+ const tm=s=>s?new Date(s).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'';
+ const FIN='width:100%;box-sizing:border-box;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:16px var(--body);background:var(--card);color:inherit';
+ const LBL='display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)';
+ const first=s=>String(s||'').split(' ')[0];
+ const KIND=[['inward','Re-check & inward','lots','📦'],['pack','Pick & pack','slips','🧾'],['dispatch','Dispatch','dispatches','🚚'],['acc','Accessories issue','requests','🧵'],['audit','Stock audit','bins','🔢']];
+ const KN=k=>(KIND.find(x=>x[0]===k)||[k,k,'items',''])[1];const KU=k=>(KIND.find(x=>x[0]===k)||[k,k,'items'])[2];const KI=k=>(KIND.find(x=>x[0]===k)||[])[3]||'';
+ const STS={open:['Waiting','p-muted'],todo:['To do','p-warn'],doing:['In progress','p-acc'],done:['Done','p-good'],held:['On hold','p-bad'],cancelled:['Removed','p-muted']};
+ const pill=s=>`<span class="pill ${(STS[s]||['',''])[1]}">${(STS[s]||[s])[0]}</span>`;
+ const ownerView=['owner','office'].includes(prof.role);
+ let ME=null,T=null,TEAM=[],READY=[],err='',tab='',open=null,AK='pack',SEL=new Set(),TO=null;
+ const isHead=()=>ME==='head';
+ document.getElementById('asof').innerHTML=esc(title(prof.full_name))+' 🔑<br>'+(ownerView?'Dahanu warehouse':prof.wh_head?'Warehouse head':'Warehouse team');
+ document.getElementById('band').textContent='Topller · Dahanu warehouse · app v'+APP_V;
+ const cp=document.getElementById('chpw');if(cp&&!ownerView){cp.classList.remove('hidden');cp.textContent='PIN';cp.onclick=()=>pinSheet(false);}
+ const ico={assign:'<path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l3 3-3 3"/>',board:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',mine:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/>',done:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'};
+ function navHtml(){const L=isHead()?[['assign','Give work'],['board','Team board'],...(ownerView?[]:[['mine','My work']])]:[['mine','My work'],['done','Done']];
+  if(!tab&&ME!==null)tab=L[0][0];
+  nav.innerHTML=L.map(([k,l])=>`<button data-k="${k}" aria-current="${k===tab?'page':'false'}" style="position:relative"><svg viewBox="0 0 24 24">${ico[k]}</svg>${l}${k==='board'&&T&&T.some(t=>t.status==='held')?' <span class="pill p-bad" style="position:absolute;top:2px;right:8px;padding:0 6px">'+T.filter(t=>t.status==='held').length+'</span>':''}${k==='mine'&&T&&T.some(t=>t.assigned_to===uid&&t.status==='todo')?' <span class="pill p-warn" style="position:absolute;top:2px;right:8px;padding:0 6px">'+T.filter(t=>t.assigned_to===uid&&t.status==='todo').length+'</span>':''}</button>`).join('');}
+ nav.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;tab=b.dataset.k;open=null;SEL.clear();show();window.scrollTo(0,0);};
+ async function load(){try{
+   if(ME===null){const r=await sb.rpc('wh_me');if(r.error)throw r.error;ME=r.data;}
+   const since=new Date(Date.now()-3*864e5).toISOString();
+   const r=await sb.from('wh_tasks').select('*').neq('status','cancelled').or('status.neq.done,done_at.gte.'+since).order('id');if(r.error)throw r.error;T=r.data||[];
+   if(isHead()){const a=await sb.rpc('wh_team');TEAM=a.data||[];const b=await sb.rpc('wh_ready_lots');READY=b.error?[]:(b.data||[]);}
+   err='';}catch(e){T=T||[];err=/does not exist|schema cache|could not find/i.test(e.message||'')?'The warehouse part of the app is not switched on yet.':(e.message||String(e));}}
+ function show(){navHtml();if(T===null||(ME===null&&!err)){V.innerHTML='<div class="sub">Loading…</div>';return;}
+  if(open){const t=T.find(x=>x.id===open);if(t){taskView(t);return;}open=null;}
+  ({assign:assignView,board:boardView,mine:mineView,done:doneView}[tab]||mineView)();}
+ const top=(h,s)=>`${ownerView?'<button class="btn ghost" id="whBack" style="align-self:flex-start;padding:7px 12px">‹ Back to main app</button>':''}<div><h1>${h}</h1><div class="sub">${s}</div></div>${err?`<div class="card"><div class="sub" style="color:var(--bad)">${esc(err)}</div></div>`:''}`;
+ function bindTop(){const b=document.getElementById('whBack');if(b)b.onclick=()=>{try{sessionStorage.removeItem('tp_wh');}catch(e){}location.hash='#tools';location.reload();};
+  const r=document.getElementById('whRef');if(r)r.onclick=async()=>{r.disabled=true;await load();show();};}
+ const card=(t,extra)=>`<button class="card" data-open="${t.id}" style="text-align:left;display:flex;flex-direction:column;gap:3px;width:100%;cursor:pointer;font:inherit;color:inherit"><span style="display:flex;justify-content:space-between;gap:8px;width:100%"><b style="font-size:16px">${KI(t.kind)} ${esc(t.ref)}</b>${pill(t.status)}</span><span class="sub">${esc(KN(t.kind))}${t.party?' · '+esc(t.party):''}${t.pcs?' · '+nf(t.pcs)+' pcs':''}${t.detail?' · '+esc(t.detail):''}</span>${t.status==='held'&&t.note?`<span class="sub" style="color:var(--bad)">${esc(t.note)}</span>`:''}${extra||''}</button>`;
+ function bindOpen(){V.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{open=+b.dataset.open;show();window.scrollTo(0,0);});}
+
+ /* ---- heads: give work ---- */
+ function assignView(){const pool=T.filter(t=>t.kind===AK&&['open','todo'].includes(t.status));const waiting=pool.filter(t=>t.status==='open');
+  const ready=AK==='inward'?READY:[];const team=TEAM;
+  if(!TO&&team.length)TO=(team.find(m=>!m.head)||team[0]).id;
+  const cnt={};T.filter(t=>t.kind===AK&&['todo','doing'].includes(t.status)&&t.assigned_to).forEach(t=>{cnt[t.assigned_name]=(cnt[t.assigned_name]||0)+1;});
+  const toNm=(team.find(m=>m.id===TO)||{}).name||'';
+  const ph={inward:'JC0106, Ascent, 726, Navy/Black/Beige',pack:'PS-3381, New Rangoli Patna, 316',dispatch:'TL2045/26-27, New Rangoli Patna, 8 cartons',acc:'RQ-0142, Mahalaxmi, JC0106 buttons + zips',audit:'R-04-B, 9356 Relaxed, 40'}[AK];
+  V.innerHTML=top('Give work','Choose the job, choose the '+KU(AK)+', choose the person, tap Assign. Each person sees only what you give him.')+`
+  <div class="seg" style="flex-wrap:wrap">${KIND.map(([k,l])=>`<button data-ak="${k}" aria-pressed="${k===AK}">${l} (${T.filter(t=>t.kind===k&&t.status==='open').length})</button>`).join('')}</div>
+  ${ready.length?`<div class="card" style="display:flex;flex-direction:column;gap:6px"><div class="t" style="font-weight:700">Ready at job workers (from app job cards)</div><div class="sub">Job worker marked these "Ready for QC". Tap to add as an inward lot (shades come from the job card).</div>${ready.map((x,i)=>`<div class="row"><div class="main"><div class="t">${esc(x.ref)} · ${esc(x.party)}</div><div class="s">${esc(x.detail)} · ${nf(x.pcs)} pcs · ${(x.shades||[]).length} shades</div></div><div class="r"><button class="btn ghost" data-ready="${i}" style="padding:7px 12px">Add</button></div></div>`).join('')}</div>`:''}
+  <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">Add ${KU(AK)} waiting</div>
+   <div class="sub">One per line: number, then party and ${AK==='audit'?'expected pcs':'pcs'} after commas (optional)${AK==='inward'?', then shades with /':''}. Example: ${esc(ph)}</div>
+   <textarea id="whAdd" rows="4" style="${FIN};padding:10px;min-height:96px" placeholder="${esc(ph)}"></textarea>
+   <button class="btn ghost" id="whAddGo">Add to waiting list</button><div class="sub" id="whAddMsg"></div></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px">
+   <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><div class="t" style="font-weight:700">${waiting.length} ${KU(AK)} waiting</div><div class="sub">Tap to choose · grey = already given (tap to move, until started)</div></div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${pool.map(t=>{const on=SEL.has(t.id);return `<button data-sel="${t.id}" style="text-align:left;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:48px;font:inherit;${on?'background:#fff4e5;border:2px solid #c26a00;color:inherit':t.status==='todo'?'background:var(--bg);border:1px solid var(--line);color:var(--muted)':'background:var(--card);border:1px solid var(--line);color:inherit'}"><div style="font-size:13px;font-weight:700">${esc(t.ref)}</div><div style="font-size:11px">${esc(t.party||t.detail||'')}${t.pcs?' · '+nf(t.pcs)+' pcs':''}</div><div style="font-size:11px;font-weight:600">${on?'Chosen':t.status==='todo'?'→ '+esc(first(t.assigned_name)):'Not given'}</div></button>`;}).join('')||'<div class="sub">Nothing waiting. Add above.</div>'}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="whN4" style="padding:8px 12px">Choose next 4 not given</button><button class="btn ghost" id="whClr" style="padding:8px 12px">Clear choice</button></div>
+   <div class="sub" style="font-weight:600">Give to</div>
+   <div style="display:flex;flex-wrap:wrap;gap:6px">${team.map(m=>`<button data-to="${m.id}" aria-pressed="${m.id===TO}" style="min-height:42px;padding:0 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;${m.id===TO?'background:var(--ink,#16233a);color:#fff;border:1px solid transparent':'background:var(--card);color:inherit;border:1px solid var(--line)'}">${esc(first(m.name))}${m.head?' (head)':''} · ${m.open}</button>`).join('')||'<div class="sub">No warehouse logins yet. They are made at the next PC sync.</div>'}</div>
+   <button class="btn" id="whGive" ${SEL.size&&TO?'':'disabled'} style="min-height:50px;font-size:16px">${SEL.size?`Assign ${SEL.size} ${KU(AK)} to ${esc(first(toNm))}`:'Choose '+KU(AK)+' first'}</button><div class="sub" id="whGiveMsg" style="color:var(--bad)"></div>
+   <div class="sub" style="background:var(--bg);padding:8px 10px;border-radius:8px">${Object.entries(cnt).map(([n,c])=>esc(first(n))+' '+c).join(' · ')}${Object.keys(cnt).length?' · ':''}Not given ${waiting.length}</div></div>
+  <button class="btn ghost" id="whRef" style="width:100%">Refresh</button>`;
+  bindTop();
+  V.querySelectorAll('[data-ak]').forEach(b=>b.onclick=()=>{AK=b.dataset.ak;SEL.clear();show();});
+  V.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{const id=+b.dataset.sel;SEL.has(id)?SEL.delete(id):SEL.add(id);show();});
+  V.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{TO=b.dataset.to;show();});
+  document.getElementById('whN4').onclick=()=>{SEL=new Set(waiting.filter(t=>!SEL.has(t.id)).slice(0,4).map(t=>t.id));show();};
+  document.getElementById('whClr').onclick=()=>{SEL.clear();show();};
+  V.querySelectorAll('[data-ready]').forEach(b=>b.onclick=async()=>{const x=READY[+b.dataset.ready];b.disabled=true;const r=await sb.rpc('wh_add',{p_kind:'inward',p_items:[x],p_to:null});if(r.error){alert(r.error.message);b.disabled=false;return;}await load();show();});
+  document.getElementById('whAddGo').onclick=async()=>{const m=document.getElementById('whAddMsg');const lines=document.getElementById('whAdd').value.split(/\n/).map(s=>s.trim()).filter(Boolean);
+   if(!lines.length){m.textContent='Type at least one number.';return;}
+   const items=lines.map(l=>{const p=l.split(',').map(s=>s.trim());const pc=(p[2]||'').match(/\d+/);return {ref:p[0],party:p[1]||'',pcs:pc?+pc[0]:null,detail:p[2]&&!/^\d+$/.test(p[2])?p[2]:'',shades:AK==='inward'&&p[3]?p[3].split('/').map(s=>s.trim()).filter(Boolean):[]};});
+   const r=await sb.rpc('wh_add',{p_kind:AK,p_items:items,p_to:null});if(r.error){m.style.color='var(--bad)';m.textContent=r.error.message;return;}
+   await load();show();const m2=document.getElementById('whAddMsg');m2.style.color='var(--good)';m2.textContent=r.data.added+' added'+(r.data.skipped.length?' · already in the list: '+r.data.skipped.join(', '):'');};
+  document.getElementById('whGive').onclick=async e=>{const b=e.target;b.disabled=true;const r=await sb.rpc('wh_assign',{p_ids:[...SEL],p_to:TO});
+   if(r.error){b.disabled=false;document.getElementById('whGiveMsg').textContent=r.error.message;return;}SEL.clear();await load();show();};}
+
+ /* ---- heads: team board ---- */
+ function boardView(){const held=T.filter(t=>t.status==='held');const act=T.filter(t=>['todo','doing'].includes(t.status));const today=new Date().toDateString();
+  const doneT=T.filter(t=>t.status==='done'&&t.done_at&&new Date(t.done_at).toDateString()===today);
+  V.innerHTML=top('Team board','Who is doing what today. Problems and stock differences wait here for Manish or Anjali.')+`
+  ${held.length?`<div class="sub" style="font-weight:700;color:var(--bad)">On hold · needs you (${held.length})</div>${held.map(t=>card(t,`<span class="sub">${esc(t.assigned_name||'')}</span>`)).join('')}`:''}
+  ${TEAM.map(m=>{const mine=act.filter(t=>t.assigned_to===m.id),d=doneT.filter(t=>t.assigned_to===m.id);return `<div class="card" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between"><b>${esc(m.name)}${m.head?' · head':''}</b><span class="sub">${mine.length} open · ${d.length} done today</span></div>
+   ${mine.map(t=>`<div class="row click" data-open="${t.id}" tabindex="0"><div class="main"><div class="t">${KI(t.kind)} ${esc(t.ref)}${t.party?' · '+esc(t.party):''}</div><div class="s">${esc(KN(t.kind))} · given ${tm(t.assigned_at)}</div></div><div class="r">${pill(t.status)}</div></div>`).join('')||'<div class="sub">No open work.</div>'}</div>`;}).join('')}
+  ${doneT.length?`<div class="card"><div class="t" style="font-weight:700">Done today (${doneT.length})</div>${doneT.map(t=>`<div class="row click" data-open="${t.id}" tabindex="0"><div class="main"><div class="t">${KI(t.kind)} ${esc(t.ref)}${t.party?' · '+esc(t.party):''}</div><div class="s">${esc(t.assigned_name||'')} · ${tm(t.done_at)}</div></div></div>`).join('')}</div>`:''}
+  <button class="btn ghost" id="whRef" style="width:100%">Refresh</button>`;bindTop();bindOpen();}
+
+ /* ---- team: my work ---- */
+ function mineView(){const mine=T.filter(t=>t.assigned_to===uid&&['todo','doing','held'].includes(t.status));
+  V.innerHTML=top('My work','Work given to you by Manish or Anjali. Open one, do it, and tap Done.')+`
+  ${mine.map(t=>card(t,`<span class="sub">Given by ${esc(t.assigned_by_name||'')} · ${tm(t.assigned_at)}</span>`)).join('')||'<div class="card"><div class="sub">No work for you right now. New work comes with a notification.</div></div>'}
+  <button class="btn ghost" id="whRef" style="width:100%">Refresh</button>`;bindTop();bindOpen();}
+ function doneView(){const d=T.filter(t=>t.assigned_to===uid&&t.status==='done').reverse();
+  V.innerHTML=top('Done','Your finished work of the last 3 days.')+(d.map(t=>card(t,`<span class="sub">Done ${tm(t.done_at)}</span>`)).join('')||'<div class="card"><div class="sub">Nothing yet.</div></div>');bindTop();bindOpen();}
+
+ /* ---- photos ---- */
+ async function upPhoto(file,taskId){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file);});
+  const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.8));const path=taskId+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,6)+'.jpg';
+  const {error}=await sb.storage.from('wh-photos').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;return path;}
+ async function viewPhoto(path){const w=window.open('','_blank');try{const {data,error}=await sb.storage.from('wh-photos').createSignedUrl(path,3600);if(error)throw error;if(w)w.location=data.signedUrl;else location.href=data.signedUrl;}catch(e){if(w)w.close();alert('Could not open the photo: '+(e.message||e));}}
+ const photoBtn=(id,label)=>`<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer">📷 <span id="${id}L">${label}</span><input type="file" accept="image/*" capture="environment" id="${id}" style="display:none"></label>`;
+
+ /* ---- one piece of work ---- */
+ async function taskView(t){const mineOk=t.assigned_to===uid||isHead();const openSt=['todo','doing'].includes(t.status);
+  let CH=[];if(t.kind==='inward'){const r=await sb.from('wh_checks').select('*').eq('task_id',t.id).order('id');CH=r.data||[];}
+  const okSh=new Set(CH.filter(c=>c.pass).map(c=>c.shade.toUpperCase()));const left=(t.shades||[]).filter(s=>!okSh.has(s.toUpperCase()));
+  const dd=t.done_data||{};const f=(id,l,v,a)=>`<label style="${LBL}">${l}<input id="${id}" value="${esc(v==null?'':v)}" style="${FIN}" ${a||''}></label>`;
+  const fields={inward:[['wCart','Cartons received',dd.cartons,'inputmode="numeric"'],['wPcs','Pcs counted',dd.pcs!=null?dd.pcs:t.pcs,'inputmode="numeric"'],['wBin','Bin (rack)',dd.bin,'placeholder="e.g. R-04-B"'],...(t.shades&&t.shades.length?[]:[['wNsh','How many shades in this lot?',dd.shades_in_lot,'inputmode="numeric"']])],
+   pack:[['wPcs','Pcs packed',dd.pcs!=null?dd.pcs:t.pcs,'inputmode="numeric"'],['wCart','Cartons',dd.cartons,'inputmode="numeric"'],['wKg','Total weight (kg)',dd.kg,'inputmode="decimal"']],
+   dispatch:[['wInv','Sale invoice no.',dd.invoice||t.ref],['wEwb','E-way bill no.',dd.ewb,'inputmode="numeric"'],['wTr','Transport',dd.transport],['wLr','LR no.',dd.lr],['wCart','Cartons',dd.cartons,'inputmode="numeric"']],
+   acc:[['wDoc','Challan / bill no.',dd.doc,'placeholder="e.g. AC-0098"'],['wItems','Items given',dd.items]],
+   audit:[['wExp','Pcs as per app / Pratham',dd.expected!=null?dd.expected:t.pcs,'inputmode="numeric"'],['wCnt','Pcs counted',dd.counted,'inputmode="numeric"']],
+   other:[]}[t.kind]||[];
+  const doneLbl={inward:'Save inward',pack:'Packing done',dispatch:'Dispatched',acc:'Issued',audit:'Count done'}[t.kind]||'Done';
+  V.innerHTML=`<button class="btn ghost" id="wBack" style="align-self:flex-start;padding:7px 12px">‹ Back</button>
+  <div><h1>${KI(t.kind)} ${esc(t.ref)}</h1><div class="sub">${esc(KN(t.kind))}${t.party?' · '+esc(t.party):''}${t.pcs?' · '+nf(t.pcs)+' pcs':''}${t.detail?'<br>'+esc(t.detail):''}<br>${t.assigned_name?'With <b>'+esc(t.assigned_name)+'</b> · given by '+esc(t.assigned_by_name||'')+' '+tm(t.assigned_at):'Not given to anyone yet'} · ${pill(t.status)}</div></div>
+  ${t.status==='held'?`<div class="card" style="border-color:var(--bad)"><div class="t" style="color:var(--bad);font-weight:700">On hold</div><div class="sub">${esc(t.note||'')}</div>${isHead()?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="wAppr" style="background:var(--good)">${t.kind==='audit'?'Accept count':'Approve · done'}</button><button class="btn ghost" id="wReop">Send back to do again</button></div>`:'<div class="sub">Waiting for Manish or Anjali.</div>'}</div>`:''}
+  ${t.kind==='inward'?`<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">Step 1 · Re-check before inward</div>
+   <div class="sub">Check 3–5 pcs of <b>every shade</b> and take one photo per shade. Inward stays locked until all shades pass.${t.shades&&t.shades.length?` Shades in this lot: ${t.shades.map(esc).join(', ')}.`:''}</div>
+   ${CH.map(c=>`<div class="row"><div class="main"><div class="t">${c.pass?'✅':'❌'} ${esc(c.shade)} · ${c.pcs} pcs checked</div><div class="s">${esc(c.by_name||'')} · ${tm(c.at)}${c.note?' · '+esc(c.note):''}</div></div><div class="r"><button class="btn ghost" data-ph="${esc(c.photo)}" style="padding:6px 10px">Photo</button></div></div>`).join('')}
+   ${mineOk&&openSt?`<div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px">
+    <label style="${LBL}">Shade${t.shades&&t.shades.length?'':' (write it)'}${t.shades&&t.shades.length?`<select id="cSh" style="${FIN}">${t.shades.map(s=>`<option ${left[0]===s?'selected':''}>${esc(s)}</option>`).join('')}</select>`:`<input id="cSh" style="${FIN}" placeholder="e.g. Navy">`}</label>
+    <label style="${LBL}">Pcs checked (3 to 5)<input id="cPc" inputmode="numeric" value="4" style="${FIN}"></label>
+    ${photoBtn('cPh','Take photo of this shade')}
+    <label style="${LBL}">If not OK: what is wrong<input id="cNo" style="${FIN}" placeholder="e.g. stitching loose, shade mismatch"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="cOk" style="background:var(--good)">Shade OK</button><button class="btn ghost" id="cBad" style="color:var(--bad)">Not OK · hold lot</button></div>
+    <div class="sub" id="cMsg" style="color:var(--bad)"></div></div>`:''}
+   ${left.length&&t.shades.length?`<div class="sub" style="color:var(--warn)">Still to check: ${left.map(esc).join(', ')}</div>`:''}</div>`:''}
+  ${(t.photos||[]).length?`<div class="card"><div class="t" style="font-weight:700">Photos</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${t.photos.map((p,i)=>`<button class="btn ghost" data-ph="${esc(p)}" style="padding:6px 10px">Photo ${i+1}</button>`).join('')}</div></div>`:''}
+  ${t.status==='done'?`<div class="card"><div class="t" style="font-weight:700">Done ${tm(t.done_at)}</div><div class="sub">${Object.entries(dd).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')}</div></div>`:''}
+  ${mineOk&&openSt?`<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">${t.kind==='inward'?'Step 2 · Inward and bin':'Finish this work'}</div>
+   ${t.status==='todo'&&t.kind!=='inward'?'<button class="btn ghost" id="wStart">Start</button>':''}
+   ${fields.map(x=>f(...x)).join('')}
+   ${t.kind==='dispatch'?photoBtn('wPh','Photo of LR (needed)'):photoBtn('wPh','Add a photo (optional)')}
+   <label style="${LBL}">Note<input id="wNote" style="${FIN}" placeholder="optional"></label>
+   <button class="btn" id="wDone" style="background:var(--good);min-height:50px;font-size:16px">${doneLbl}</button>
+   <button class="btn ghost" id="wHold" style="color:var(--bad)">Report a problem</button><div class="sub" id="wMsg" style="color:var(--bad)"></div></div>`:''}
+  ${isHead()&&['open','todo','held'].includes(t.status)?'<button class="btn ghost" id="wCancel" style="color:var(--bad)">Remove this work</button>':''}
+  <details class="card"><summary class="sub" style="cursor:pointer">History</summary>${(t.log||[]).map(l=>`<div class="s">${tm(l.at)} · ${esc(l.by||'')}: ${esc(l.a)}${l.to?' → '+esc(l.to):''}${l.shade?' · '+esc(l.shade):''}${l.note?' · '+esc(l.note):''}</div>`).join('')}</details>`;
+  const g=id=>document.getElementById(id);
+  g('wBack').onclick=()=>{open=null;show();};
+  V.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>viewPhoto(b.dataset.ph));
+  const pend={};['cPh','wPh'].forEach(id=>{const i=g(id);if(i)i.onchange=()=>{pend[id]=i.files[0]||null;const l=g(id+'L');if(l&&pend[id])l.textContent='Photo ready ✓';};});
+  const act=async(a,extra,btn,msgId)=>{const m=g(msgId||'wMsg');if(btn)btn.disabled=true;try{const r=await sb.rpc('wh_task_act',Object.assign({p_id:t.id,p_action:a},extra||{}));if(r.error)throw r.error;await load();show();}catch(e){if(btn)btn.disabled=false;if(m)m.textContent=e.message||String(e);else alert(e.message||e);}};
+  const chk=async(pass,btn)=>{const m=g('cMsg');m.textContent='';const sh=g('cSh').value.trim(),pc=+g('cPc').value,no=g('cNo').value.trim();
+   if(!sh){m.textContent='Write the shade.';return;}if(!(pc>=3)){m.textContent='Check at least 3 pcs.';return;}if(!pend.cPh){m.textContent='Take the photo of this shade first.';return;}if(!pass&&!no){m.textContent='Write what is wrong.';return;}
+   btn.disabled=true;btn.textContent='Saving…';try{const p=await upPhoto(pend.cPh,t.id);const r=await sb.rpc('wh_check_add',{p_task:t.id,p_shade:sh,p_pcs:pc,p_pass:pass,p_photo:p,p_note:no||null});if(r.error)throw r.error;await load();show();}
+   catch(e){btn.disabled=false;btn.textContent=pass?'Shade OK':'Not OK · hold lot';m.textContent=e.message||String(e);}};
+  if(g('cOk'))g('cOk').onclick=e=>chk(true,e.target);if(g('cBad'))g('cBad').onclick=e=>chk(false,e.target);
+  if(g('wStart'))g('wStart').onclick=e=>act('start',null,e.target);
+  if(g('wDone'))g('wDone').onclick=async e=>{const b=e.target;const v=id=>g(id)?g(id).value.trim():'';const num=id=>v(id)===''?null:+v(id);
+   const data={inward:{cartons:num('wCart'),pcs:num('wPcs'),bin:v('wBin').toUpperCase(),shades_in_lot:num('wNsh')},pack:{pcs:num('wPcs'),cartons:num('wCart'),kg:num('wKg')},dispatch:{invoice:v('wInv'),ewb:v('wEwb'),transport:v('wTr'),lr:v('wLr'),cartons:num('wCart')},acc:{doc:v('wDoc'),items:v('wItems')},audit:{expected:num('wExp'),counted:num('wCnt')}}[t.kind]||{};
+   if(t.kind==='dispatch'&&!pend.wPh&&!(t.photos||[]).length){g('wMsg').textContent='Take a photo of the LR first.';return;}
+   b.disabled=true;let ph=null;try{if(pend.wPh)ph=[await upPhoto(pend.wPh,t.id)];}catch(x){b.disabled=false;g('wMsg').textContent='Photo not uploaded: '+(x.message||x);return;}
+   act('done',{p_note:v('wNote')||null,p_data:data,p_photos:ph},b);};
+  if(g('wHold'))g('wHold').onclick=e=>{const n=g('wNote').value.trim();if(!n){g('wMsg').textContent='Write the problem in Note, then tap Report a problem.';g('wNote').focus();return;}act('hold',{p_note:n},e.target);};
+  if(g('wAppr'))g('wAppr').onclick=e=>act('approve',null,e.target,'x');
+  if(g('wReop'))g('wReop').onclick=e=>act('reopen',null,e.target,'x');
+  if(g('wCancel'))g('wCancel').onclick=e=>{if(confirm('Remove '+t.ref+' from the work list?'))act('cancel',null,e.target,'x');};
+  window.scrollTo(0,0);}
+
+ /* ---- first login: own PIN ---- */
+ function pinSheet(firstTime){const sh=document.getElementById('sheet');const inp=id=>`<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" style="width:100%;box-sizing:border-box;min-height:52px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:22px var(--body);letter-spacing:8px;text-align:center">`;
+  sh.innerHTML=`<h2>${firstTime?'Welcome to Topller 🙏':'Change my PIN'}</h2><div class="sub">${firstTime?'Make your own 4-digit PIN. Next time, log in with your mobile number and this PIN.':'Type a new 4-digit PIN.'}</div>
+  <label class="sub" for="pn1">New PIN (4 numbers)</label>${inp('pn1')}<label class="sub" for="pn2">Type the PIN again</label>${inp('pn2')}
+  <div class="sub" id="pnMsg" style="color:var(--bad)"></div><button class="btn" id="pnSave" style="width:100%;min-height:52px;font-size:17px">Save my PIN</button>${firstTime?'':'<button class="btn ghost" id="closeS">Cancel</button>'}`;
+  document.getElementById('sheetBg').classList.add('open');const cl=()=>document.getElementById('sheetBg').classList.remove('open');if(!firstTime)document.getElementById('closeS').onclick=cl;
+  const mob=String(prof.user_id||'').replace(/\D/g,'');
+  document.getElementById('pnSave').onclick=async()=>{const a=document.getElementById('pn1').value.trim(),b=document.getElementById('pn2').value.trim(),m=document.getElementById('pnMsg');
+   if(!/^\d{4}$/.test(a)){m.textContent='The PIN must be exactly 4 numbers.';return;}if(a!==b){m.textContent='The two PINs are not the same. Type again.';return;}
+   if(/^(\d)\1{3}$/.test(a)||['1234','4321','0123','1212','2580','0000'].includes(a)||mob.slice(-4)===a||mob.slice(0,4)===a){m.textContent='This PIN is too easy to guess. Choose another.';return;}
+   const bt=document.getElementById('pnSave');bt.disabled=true;bt.textContent='Saving…';
+   const {error}=await sb.auth.updateUser({password:'tpPIN-'+a});
+   if(error){bt.disabled=false;bt.textContent='Save my PIN';m.textContent=/different from the old/i.test(error.message)?'Choose a PIN different from the old one.':error.message;return;}
+   try{await sb.rpc('pin_done');}catch(e){}
+   sh.innerHTML='<h2>PIN saved ✓</h2><div class="sub">Next time: mobile number + this PIN.</div><button class="btn" id="closeS" style="width:100%">OK</button>';document.getElementById('closeS').onclick=()=>{cl();if(firstTime&&PUSH.state==='off')setTimeout(()=>pushSheet(true),200);};};}
+ if(prof.must_set_pin&&!ownerView)setTimeout(()=>pinSheet(true),300);
+ try{history.replaceState(null,'','#');}catch(e){}
+ show();load().then(show);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!open)load().then(show);});
+}
 function startJobworker(prof){
  const V=document.getElementById('view'),nav=document.getElementById('nav');document.getElementById('mic').classList.add('hidden');
  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
