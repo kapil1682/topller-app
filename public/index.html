@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=134;
+const APP_V=135;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -4680,8 +4680,18 @@ function startQC(prof,uid){
  const FN={};FAULTS.forEach(g=>g[3].forEach(([k,l])=>FN[k]=l));
  const DEF=['Stitching','Shade','Stain','Measurement','Loose thread','Button / zip','Wrong button','Wrong thread','Tag placement'];
  const MEAS=['Waist','Seat / hip','Thigh','Knee','Bottom','Length'];
+ const fitsOf=()=>[...new Set(SPECS.map(r=>r.fit))];
+ const sizesOf=f=>[...new Set(SPECS.filter(r=>r.fit===f).map(r=>r.size))].sort((a,b)=>(parseFloat(a.replace(/\D+/g,''))||0)-(parseFloat(b.replace(/\D+/g,''))||0));
+ const specRows=(f,z)=>SPECS.filter(r=>r.fit===f&&r.size===z).sort((a,b)=>a.ord-b.ord);
+ const frac=(v,u)=>{v=+v;if(u==='cm')return String(+v.toFixed(2));const w=Math.floor(v+1e-9),r=Math.round((v-w)*8);if(!r)return String(w);if(r===8)return String(w+1);const g=r%4===0?[r/4,2]:r%2===0?[r/2,4]:[r,8];return (w?w+' ':'')+g[0]+'/'+g[1];};
+ const num=t=>{t=String(t||'').trim();if(!t)return null;const m=t.match(/^(\d+)?\s*(?:(\d+)\/(\d+))?$/);if(m&&(m[1]||m[2]))return (+m[1]||0)+(m[2]?m[2]/m[3]:0);const x=parseFloat(t);return isNaN(x)?null:x;};
+ const isOut=(r,t)=>{const v=num(t);return v!=null&&Math.abs(v-r.spec)>(+r.tol)+1e-4;};
+ function measRows(f,z,vals,pre){return specRows(f,z).map((r,i)=>`<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 24px;gap:6px;align-items:center;font-size:13px"><span>${esc(r.measure)}</span><span class="sub">${frac(r.spec,r.unit)} ±${frac(r.tol,r.unit)}</span><input data-mr="${i}" data-pre="${pre}" inputmode="decimal" value="${esc((vals||{})[r.measure]||'')}" style="${FIN};min-height:40px;padding:0 8px"><b data-ms="${pre}${i}" style="text-align:center">${(vals||{})[r.measure]?(isOut(r,vals[r.measure])?'<span style="color:var(--bad)">✗</span>':'<span style="color:var(--good)">✓</span>'):''}</b></div>`).join('');}
+ function readMeas(f,z,pre){const o={};specRows(f,z).forEach((r,i)=>{const e=V.querySelector(`[data-mr="${i}"][data-pre="${pre}"]`);if(e&&e.value.trim())o[r.measure]=String(num(e.value)!=null?+num(e.value).toFixed(4):e.value.trim());});return o;}
+ function bindMeas(f,z,pre,onOut){V.querySelectorAll(`[data-pre="${pre}"]`).forEach(e=>e.oninput=()=>{const r=specRows(f,z)[+e.dataset.mr];const m=V.querySelector(`[data-ms="${pre}${e.dataset.mr}"]`);if(m)m.innerHTML=e.value.trim()?(isOut(r,e.value)?'<span style="color:var(--bad)">✗</span>':'<span style="color:var(--good)">✓</span>'):'';
+   if(onOut)onOut(specRows(f,z).some((r2,i)=>{const x=V.querySelector(`[data-mr="${i}"][data-pre="${pre}"]`);return x&&isOut(r2,x.value);}));});}
  const AQL=[[150,20,1,2],[280,32,2,3],[500,50,3,5],[1200,80,5,7],[3200,125,7,10],[1e12,200,10,14]];
- let ME=null,PL=[],OPEN=null,VIS=[],PROD=[],PCS=[],LOTS=[],JCS=[],err='',tab='',day=istDay(),sel={line:null,piece:1},otherOpen=false,pickPlace=null,lot=null;
+ let SPECS=[],OPEN=null,VIS=[],PROD=[],PCS=[],LOTS=[],JCS=[],err='',tab='',ME=null,PL=[],day=istDay(),sel={line:null,piece:1},otherOpen=false,pickPlace=null,lot=null;
  document.getElementById('asof').innerHTML=esc(title(prof.full_name))+' 🔑<br>'+(viewer?'QC team':'QC');
  document.getElementById('band').textContent='Topller · QC team · app v'+APP_V;
  const cp=document.getElementById('chpw');if(cp&&prof.role==='qc'&&/^\d{10}$/.test(String(prof.user_id||''))){cp.classList.remove('hidden');cp.textContent='PIN';cp.onclick=()=>pinSheet(false);}
@@ -4691,6 +4701,7 @@ function startQC(prof,uid){
  nav.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;tab=b.dataset.k;lot=null;show();window.scrollTo(0,0);};
  async function load(){try{
    if(ME===null){const r=await sb.rpc('qc_me');if(r.error)throw r.error;ME=r.data;}
+   if(!SPECS.length){const sp=await sb.from('qc_specs').select('*').order('fit').order('ord').limit(3000);SPECS=sp.data||[];}
    const p=await sb.from('qc_places').select('*').eq('active',true).order('sort').order('name');if(p.error)throw p.error;PL=p.data||[];
    const d0=day+'T00:00:00+05:30',d1=new Date(new Date(d0).getTime()+864e5).toISOString();
    let q=sb.from('qc_visits').select('*').gte('in_at',new Date(d0).toISOString()).lt('in_at',d1).order('in_at');if(!viewer)q=q.eq('user_id',uid);
@@ -4777,14 +4788,17 @@ function startQC(prof,uid){
   const pl=placeOf(OPEN.place),lines=(pl.lines&&pl.lines.length)?pl.lines:['Inline'];if(!lines.includes(sel.line))sel.line=lines[0];
   const mine=PCS.filter(p=>p.place===pl.name&&p.line===sel.line&&p.day===istDay());const P=n=>mine.find(p=>p.piece===n);
   const cur=P(sel.piece)||{},last=mine[mine.length-1]||{};const defs=new Set(cur.defects||[]);
+  sel.fits=sel.fits||{};if(cur.fit&&sel.piece!==sel.lastPc){sel.fits[sel.line]=cur.fit;sel.size=cur.size;}sel.lastPc=sel.piece;
+  const fit=sel.fits[sel.line]||last.fit||'';const size=sel.size||cur.size||'';
   V.innerHTML=top('10-piece check · '+esc(title(pl.name)),'10 pieces from each line every day: measurements, defects, photos (camera only).')+`
   <div style="display:flex;gap:6px;flex-wrap:wrap">${lines.map(k=>`<button data-ln="${esc(k)}" style="${chip(sel.line===k)}">${esc(k)} (${PCS.filter(p=>p.place===pl.name&&p.line===k).length}/10)</button>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${[...Array(10)].map((_,i)=>{const p=P(i+1);return `<button data-pc="${i+1}" style="height:46px;border-radius:10px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;${sel.piece===i+1?'outline:3px solid #16233a;':''}${p?(p.ok?'background:#e3f4ea;color:#1f6f43;border:1px solid #b6dfc5':'background:#fde2e1;color:#b42318;border:1px solid #f5b5b0'):'background:var(--card);border:1px solid var(--line);color:inherit'}">${i+1}</button>`;}).join('')}</div>
   <div class="sub">${mine.length} of 10 done · ${mine.filter(p=>!p.ok).length} with defects</div>
   <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">Piece ${sel.piece} · ${esc(sel.line)}${cur.id?' · saved':''}</div>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="${LBL}">Design<input id="qDs" value="${esc(cur.design||last.design||'')}" style="${FIN}"></label><label style="${LBL}">Size<input id="qSz" inputmode="numeric" value="${esc(cur.size||'')}" style="${FIN}"></label></div>
-   <div class="sub" style="font-weight:600">Measurements (inch)</div>
-   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${MEAS.map((n,i)=>`<label style="${LBL}">${n}<input id="qm${i}" inputmode="decimal" value="${esc((cur.meas||{})[n]||'')}" style="${FIN}"></label>`).join('')}</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="${LBL}">Design<input id="qDs" value="${esc(cur.design||last.design||'')}" style="${FIN}"></label><div></div></div>
+   <label style="${LBL}">Spec sheet (fit)<select id="qFit" style="${FIN}"><option value="">— choose —</option>${fitsOf().map(f=>`<option ${f===fit?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+   ${fit?`<label style="${LBL}">Size<select id="qSz2" style="${FIN}"><option value="">— choose —</option>${sizesOf(fit).map(z=>`<option ${z===size?'selected':''}>${esc(z)}</option>`).join('')}</select></label>`:''}
+   ${fit&&size?`<div class="sub" style="font-weight:600">Measurements (${esc(specRows(fit,size)[0]?specRows(fit,size)[0].unit:'')}) · ✗ = outside tolerance</div>${measRows(fit,size,cur.fit===fit&&cur.size===size?cur.meas:{},'p')}`:`<div class="sub">Choose the spec sheet and size to see the measurements.</div>`}
    <div class="sub" style="font-weight:600">Defects (tap all that apply)</div>
    <div style="display:flex;flex-wrap:wrap;gap:6px">${DEF.map(d=>`<button data-df="${esc(d)}" aria-pressed="${defs.has(d)}" style="min-height:40px;padding:0 12px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer;${defs.has(d)?'background:#fde2e1;color:#b42318;border:1px solid #f5b5b0':'background:var(--card);color:inherit;border:1px solid var(--line)'}">${esc(d)}</button>`).join('')}</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn ghost" id="qPh1">📷 Piece photo${(cur.photos||[])[0]?' ✓':''}</button><button class="btn ghost" id="qPh2">📷 Defect photo${(cur.photos||[])[1]?' ✓':''}</button></div>
@@ -4794,10 +4808,14 @@ function startQC(prof,uid){
   V.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{sel.piece=+b.dataset.pc;show();});
   V.querySelectorAll('[data-df]').forEach(b=>b.onclick=()=>{const d=b.dataset.df;defs.has(d)?defs.delete(d):defs.add(d);const on=defs.has(d);b.setAttribute('aria-pressed',on);b.style.background=on?'#fde2e1':'var(--card)';b.style.color=on?'#b42318':'inherit';b.style.borderColor=on?'#f5b5b0':'var(--line)';});
   const ph=(i,btn,lab)=>async()=>{const m=document.getElementById('qMsg');try{photos[i]=await shoot(lab+' · piece '+sel.piece,[title(pl.name)+' · '+sel.line+' · piece '+sel.piece]);btn.textContent='📷 '+lab+' ✓';}catch(e){fail(m,e);}};
+  const fs=document.getElementById('qFit');fs.onchange=()=>{sel.fits[sel.line]=fs.value;sel.size='';show();};
+  const zs=document.getElementById('qSz2');if(zs)zs.onchange=()=>{sel.size=zs.value;show();};
+  const setMeasDef=out=>{const b=V.querySelector('[data-df="Measurement"]');if(out&&b&&!defs.has('Measurement'))b.click();};
+  if(fit&&size)bindMeas(fit,size,'p',setMeasDef);
   const b1=document.getElementById('qPh1'),b2=document.getElementById('qPh2');b1.onclick=ph(0,b1,'Piece photo');b2.onclick=ph(1,b2,'Defect photo');
-  document.getElementById('qSaveP').onclick=async e=>{const b=e.target,m=document.getElementById('qMsg');const meas={};MEAS.forEach((n,i)=>{const v=document.getElementById('qm'+i).value.trim();if(v)meas[n]=v;});
+  document.getElementById('qSaveP').onclick=async e=>{const b=e.target,m=document.getElementById('qMsg');if(SPECS.length&&(!fit||!size)){m.textContent='Choose the spec sheet and size.';return;}const meas=readMeas(fit,size,'p');
    if(!photos[0]){m.textContent='Take the piece photo first.';return;}if(defs.size&&!photos[1]){m.textContent='Take a photo of the defect.';return;}
-   b.disabled=true;const r=await sb.rpc('qc_piece_save',{p_place:pl.name,p_line:sel.line,p_piece:sel.piece,p_design:document.getElementById('qDs').value,p_size:document.getElementById('qSz').value,p_meas:meas,p_defects:[...defs],p_photos:photos.filter(Boolean)});
+   b.disabled=true;const r=await sb.rpc('qc_piece_save',{p_place:pl.name,p_line:sel.line,p_piece:sel.piece,p_design:document.getElementById('qDs').value,p_size:size,...(fit?{p_fit:fit}:{}),p_meas:meas,p_defects:[...defs],p_photos:photos.filter(Boolean)});
    if(r.error){b.disabled=false;m.textContent=r.error.message;return;}if(sel.piece<10)sel.piece++;await load();show();};}
 
  /* ---- lot QC ---- */
@@ -4823,6 +4841,8 @@ function startQC(prof,uid){
    ${l.note?`<div class="sub">Note: ${esc(l.note)}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:6px">${ph.map(([n,p,i])=>`<button class="btn ghost" data-ph="${esc(p)}" style="padding:6px 10px">${esc(n)} ${i+1}</button>`).join('')}</div><button class="btn" id="closeS" style="width:100%">Close</button>`;
   document.getElementById('sheetBg').classList.add('open');document.getElementById('closeS').onclick=()=>document.getElementById('sheetBg').classList.remove('open');sh.querySelectorAll('[data-ph]').forEach(x=>x.onclick=()=>viewPhoto(x.dataset.ph));});}
  function inspectView(){const L=lot,row=AQL.find(r=>L.pcs<=r[0]),smp=row[1],amaj=row[2],amin=row[3];
+  L.meas=L.meas||[];const outRows=L.fit?L.meas.filter(x=>specRows(L.fit,x.size).some(r=>x.vals[r.measure]!=null&&isOut(r,x.vals[r.measure]))).length:0;
+  if(outRows>(L.c.m_meas||0))L.c.m_meas=outRows;
   const tot={c:0,m:0,n:0};let miss=0;Object.entries(L.c).forEach(([k,n])=>{tot[k[0]]+=n;miss+=Math.max(0,n-(L.ph[k]||[]).length);});
   const chkBad=Object.values(L.chk).some(v=>!v);const crit=tot.c+(chkBad?1:0);const pass=crit===0&&tot.m<=amaj&&tot.n<=amin;
   const warn=L.done<smp?'Check all '+smp+' pieces first ('+L.done+' done).':miss?'Take a camera photo for every fault ('+miss+' missing).':'';
@@ -4832,11 +4852,21 @@ function startQC(prof,uid){
    <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;height:8px;background:var(--bg);border-radius:9px;overflow:hidden"><div style="height:8px;background:var(--good);width:${Math.min(100,L.done/smp*100)}%"></div></div><b>${L.done} / ${smp}</b><button class="btn ghost" id="qAdd" style="padding:8px 12px">+10 checked</button></div></div>
   <div class="card" style="display:flex;flex-direction:column;gap:6px"><div class="t" style="font-weight:700">Shade, sets, labels</div>${[['shade','Shade matches approved swatch'],['set','Every set has all sizes'],['label','Labels & tags correct']].map(([k,l])=>`<div style="display:flex;align-items:center;gap:8px"><div style="flex:1">${l}</div><button class="btn" data-ck="${k}" data-v="1" style="padding:8px 14px;${L.chk[k]?'background:var(--good)':'background:var(--bg);color:inherit'}">Yes</button><button class="btn" data-ck="${k}" data-v="0" style="padding:8px 14px;${!L.chk[k]?'background:var(--bad)':'background:var(--bg);color:inherit'}">No</button></div>`).join('')}</div>
   ${FAULTS.map(([g,col,rule,items])=>`<div class="card" style="display:flex;flex-direction:column;gap:2px"><div style="display:flex;justify-content:space-between"><b style="color:${col}">${g}</b><span class="sub">${g==='Critical'?rule:'up to '+(g==='Major'?amaj:amin)}</span></div>${items.map(([k,l])=>{const n=L.c[k]||0,p=(L.ph[k]||[]).length,need=n>p;return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)"><div style="flex:1;font-size:14px">${l}${need?'<div style="font-size:11px;color:var(--bad);font-weight:600">Camera photo needed</div>':''}</div><button data-cam="${k}" aria-label="Take photo" style="height:40px;min-width:46px;border-radius:8px;border:0;cursor:pointer;${p?'background:#e5f4ea;color:#1f6f43':need?'background:#fde2e1;color:#b42318':'background:var(--bg);color:inherit'}">📷${p?' '+p:''}</button><button data-mi="${k}" style="width:40px;height:40px;border-radius:8px;border:0;background:var(--bg);font-size:20px;cursor:pointer">−</button><b style="width:24px;text-align:center">${n}</b><button data-pl2="${k}" style="width:40px;height:40px;border-radius:8px;border:0;background:#16233a;color:#fff;font-size:20px;cursor:pointer">+</button></div>`;}).join('')}</div>`).join('')}
+  <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="t" style="font-weight:700">Measurements · 1 pc per size</div>
+   <label style="${LBL}">Spec sheet (fit)<select id="qLf" style="${FIN}"><option value="">— choose —</option>${fitsOf().map(f=>`<option ${f===L.fit?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+   ${L.fit?`<label style="${LBL}">Size<select id="qLz" style="${FIN}"><option value="">— choose —</option>${sizesOf(L.fit).map(z=>`<option ${z===L.size?'selected':''}>${esc(z)}${(L.meas||[]).some(x=>x.size===z)?' ✓':''}</option>`).join('')}</select></label>`:''}
+   ${L.fit&&L.size?measRows(L.fit,L.size,((L.meas||[]).find(x=>x.size===L.size)||{}).vals,'l')+'<button class="btn ghost" id="qLsave">Save size '+esc(L.size)+'</button>':''}
+   ${(L.meas||[]).map(x=>{const o=specRows(L.fit,x.size).filter(r=>x.vals[r.measure]!=null&&isOut(r,x.vals[r.measure]));return `<div class="sub">Size ${esc(x.size)}: ${o.length?'<b style="color:var(--bad)">✗ '+o.map(r=>esc(r.measure)+' '+esc(frac(num(x.vals[r.measure]),r.unit))+' (spec '+frac(r.spec,r.unit)+')').join(', ')+'</b>':'<span style="color:var(--good)">✓ all within tolerance</span>'}</div>`;}).join('')}
+   ${outRows?`<div class="sub" style="color:var(--bad)">${outRows} size(s) out of measurement → counted under "Wrong measurement". Take a photo of the tape for each.</div>`:''}</div>
   <label style="${LBL}">Note (measurement details, what to fix)<input id="qNote" value="${esc(L.note||'')}" style="${FIN}"></label>
   <div class="card" style="text-align:center;${pass?'border-color:var(--good)':'border-color:var(--bad)'}"><b style="font-size:22px;color:${pass?'var(--good)':'var(--bad)'}">${pass?'Will PASS':'Will FAIL'}</b><div class="sub">Critical ${crit} · Major ${tot.m}/${amaj} · Minor ${tot.n}/${amin}</div></div>
   <div class="sub" style="color:var(--bad);font-weight:600">${warn}</div>
   <button class="btn" id="qRes" style="min-height:52px;font-size:16px;${pass?'background:var(--good)':'background:var(--bad)'}" ${warn?'disabled':''}>${pass?'Save · PASS · release to Dahanu':'Save · FAIL · send back for rework'}</button><div class="sub" id="qMsg" style="color:var(--bad)"></div>`;
   const keepNote=()=>{const n=document.getElementById('qNote');if(n)L.note=n.value;};
+  const lf=document.getElementById('qLf');lf.onchange=()=>{keepNote();if(L.meas.length&&!confirm('Change the spec sheet? Sizes already measured will be cleared.')){lf.value=L.fit||'';return;}L.fit=lf.value;L.size='';L.meas=[];show();};
+  const lz=document.getElementById('qLz');if(lz)lz.onchange=()=>{keepNote();L.size=lz.value;show();};
+  if(L.fit&&L.size)bindMeas(L.fit,L.size,'l');
+  const ls=document.getElementById('qLsave');if(ls)ls.onclick=()=>{keepNote();const v=readMeas(L.fit,L.size,'l');if(!Object.keys(v).length)return;L.meas=L.meas.filter(x=>x.size!==L.size).concat([{size:L.size,vals:v}]);L.size='';show();};
   document.getElementById('qLb').onclick=()=>{if(confirm('Leave this check? Counts will be lost.')){lot=null;show();}};
   document.getElementById('qAdd').onclick=()=>{keepNote();L.done=Math.min(smp,L.done+10);show();};
   V.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>{keepNote();L.chk[b.dataset.ck]=b.dataset.v==='1';show();});
@@ -4845,7 +4875,7 @@ function startQC(prof,uid){
   V.querySelectorAll('[data-cam]').forEach(b=>b.onclick=async()=>{keepNote();const k=b.dataset.cam;try{const p=await shoot(FN[k]+' · '+L.jc_no,[L.jc_no+' · '+title(OPEN.place),FN[k]]);(L.ph[k]=L.ph[k]||[]).push(p);if(!(L.c[k]>0))L.c[k]=1;show();}catch(e){fail(document.getElementById('qMsg'),e);}});
   document.getElementById('qRes').onclick=async e=>{keepNote();const b=e.target,m=document.getElementById('qMsg');if(!confirm(pass?'Save PASS and release '+L.jc_no+' to Dahanu?':'Save FAIL and send '+L.jc_no+' back for rework?'))return;b.disabled=true;
    const counts={};Object.entries(L.c).forEach(([k,n])=>{if(n>0)counts[k]=n;});const photos={};Object.entries(L.ph).forEach(([k,a])=>{if(a.length)photos[k]=a;});
-   const r=await sb.rpc('qc_lot_save',{p_place:OPEN.place,p_jc_id:L.jc_id,p_jc_no:L.jc_no,p_design:L.design||null,p_lot_pcs:L.pcs,p_counts:counts,p_photos:photos,p_checks:L.chk,p_note:L.note||null});
+   const r=await sb.rpc('qc_lot_save',{p_place:OPEN.place,p_jc_id:L.jc_id,p_jc_no:L.jc_no,p_design:L.design||null,p_lot_pcs:L.pcs,p_counts:counts,p_photos:photos,p_checks:L.chk,p_note:L.note||null,...(L.fit?{p_fit:L.fit,p_meas:L.meas}:{})});
    if(r.error){b.disabled=false;m.textContent=r.error.message;return;}lot=null;await load();tab='lots';show();
    alert(r.data.result==='pass'?r.data.qc_no+' · PASS. The lot is now on the Dahanu list.':r.data.qc_no+' · FAIL. Job worker, Himanshu and Kapil are told.');};}
 
