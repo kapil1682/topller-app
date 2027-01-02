@@ -210,7 +210,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--line);bo
 /* links sent to parties / printed on QR tags must always point to the live app, even when the app is opened from a file on the PC */
 const APP_ORIGIN=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin:'https://topller.kapil-c91.workers.dev';
 
-const APP_V=135;
+const APP_V=136;
 const nq=v=>(Math.round((+v||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const SUPA_URL='https://zerhrlboeoxzvsesxres.supabase.co';
 const SUPA_KEY='sb_publishable_6-ojpdNBXLroQQqH34P79w_Kzyn8-Jx';
@@ -326,6 +326,7 @@ async function boot(){
       const cols=['pk','party','city','agent','mobile','doc','dt','amt','age','src',...XC];
       RAW={meta:meta.data,outstanding:{cols,rows:os.map(r=>[r.party_key,r.party,r.city,r.agent,r.mobile,r.doc,r.dt,Number(r.amt),r.age,r.src,...XC.map(c=>r[c]==null?null:r[c])])},
         salesMonth:empty,receiptsMonth:empty,topCustomers:empty,recentBills:empty,dispatch:empty,dispatchLag:empty,noLr:empty,jobs:empty};
+      if(prof.role!=='dealer'){try{RAW.ledgerRows=await fetchAll(()=>sb.from('ledger_items').select('party_key,party,city,state,agent,dt,typ,doc,amt').order('id'));}catch(e){RAW.ledgerRows=null;}}
     } else {
       const {data:full,error:fe}=await sb.from('dashboard_blobs').select('data').eq('key','full').maybeSingle();
       if(fe||!full) throw new Error('no data');
@@ -378,6 +379,13 @@ os.forEach(r=>{const p=P[r.pk]||(P[r.pk]={pk:r.pk,name:r.party||r.pk,city:r.city
   p.bal+=r.amt; if(r.amt>0&&r.age>90)p.od90+=r.amt; if(r.amt>0)p.maxAge=Math.max(p.maxAge,r.age);
   if(r.agent)p.agents[r.agent]=(p.agents[r.agent]||0)+Math.abs(r.amt); if(!p.mobile&&r.mobile)p.mobile=r.mobile; p.items.push(r);});
 const parties=Object.values(P).map(p=>{p.agent=Object.entries(p.agents).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'Direct (no agent)';return p;});
+/* agent / salesperson: own sales and all party ledgers (incl. parties with zero dues), from this year's party ledger */
+const LEDG=Array.isArray(RAW.ledgerRows)&&RAW.ledgerRows.length?RAW.ledgerRows:null;
+const MYS=(()=>{if(!LEDG)return null;const L={},mon={};let sales=0,bills=0,cn=0,curM=0;const cm=new Date().toISOString().slice(0,7);
+ LEDG.forEach(r=>{const a=+r.amt||0,pk=r.party_key;const p=L[pk]||(L[pk]={pk,name:r.party||pk,city:r.city||'',sales:0,bills:0,bal:0,last:''});p.bal+=a;
+  if(r.typ==='Sales bill'){sales+=a;bills++;p.sales+=a;p.bills++;if(String(r.dt)>p.last)p.last=String(r.dt);const ym=String(r.dt).slice(0,7);mon[ym]=(mon[ym]||0)+a;if(ym===cm)curM+=a;}
+  else if(r.typ==='Credit note')cn+=-a;});
+ return {parties:Object.values(L),sales,bills,cn,curM,mon:Object.keys(mon).sort().map(k=>[MON[+k.slice(5,7)-1],mon[k]])};})();
 const od90=parties.reduce((a,p)=>a+p.od90,0), od365=aging[5][1];
 const agentsMap={};parties.forEach(p=>{const a=agentsMap[p.agent]||(agentsMap[p.agent]={name:p.agent,parties:0,bal:0,od90:0});a.parties++;a.bal+=p.bal;a.od90+=p.od90;});
 const agents=Object.values(agentsMap).sort((a,b)=>b.bal-a.bal);
@@ -452,10 +460,20 @@ myhome(){const cols=['var(--good)','#5f9e78','var(--warn)','#d0703a','var(--bad)
  return `<div><h1>Namaste, ${esc(OPTS.name.split(' ')[0])} ji</h1><div class="sub">${[OPTS.states&&OPTS.states.length?'States: '+esc(OPTS.states.map(title).join(', ')):'',OPTS.agents&&OPTS.agents.length?'Agents: '+esc(OPTS.agents.map(title).join(', ')):'',OPTS.isStaff?'<span class="pill p-blue">Staff of '+esc(title(OPTS.agentName))+'</span>':''].filter(Boolean).join(' · ')||'Your parties and money due.'}</div></div>
  <div class="tiles"><button class="tile" data-tile="all"><span class="k">My parties with dues</span><span class="v">${parties.filter(p=>p.bal>1).length}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="all"><span class="k">Outstanding</span><span class="v">${inr(outTotal)}</span><span class="go">See all dues ›</span></button>
  <button class="tile alert" data-tile="90"><span class="k">Over 90 days</span><span class="v">${inr(od90)}</span><span class="go">See parties ›</span></button><button class="tile" data-tile="365"><span class="k">Over 1 year</span><span class="v">${inr(od365)}</span><span class="go">See parties ›</span></button></div>
+ ${MYS?`<div class="card"><h2>My sales this year <small>bills incl. GST</small></h2><div class="tiles"><div class="tile"><span class="k">Sales billed</span><span class="v">${inr(MYS.sales)}</span><span class="n">${num(MYS.bills)} bills · ${MYS.parties.filter(p=>p.bills).length} parties</span></div><div class="tile"><span class="k">This month</span><span class="v">${inr(MYS.curM)}</span><span class="n">credit notes this year ${inr(MYS.cn)}</span></div></div>${MYS.mon.length?barsSVG(MYS.mon,{h:120,fmt:v=>(v/1e5).toFixed(1)+'L'}):''}<button class="btn" data-go="mysales">All my parties & ledgers (also zero dues) ›</button></div>`:''}
  <div id="myTarget"></div><button class="btn ghost" data-go="promises">Payment promises ›</button><button class="btn ghost" data-go="extrack">🎯 Exhibition target tracker ›</button>
  <div class="card"><h2>By bill age</h2><div class="bar" style="height:14px">${aging.map((a,i)=>`<i style="width:${a[1]/posTot*100}%;background:${cols[i]}"></i>`).join('')}</div><div class="legend">${aging.map((a,i)=>`<span style="--c:${cols[i]}">${a[0]} d · ${inr(a[1])}</span>`).join('')}</div></div>
  <div class="card"><h2>Collect first <small>over 90 days</small></h2>${top10.map(p=>`<div class="row click" data-party="${esc(p.name)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.name))}</div><div class="s">${esc(title(p.city))} · due ${inr(p.bal)}</div></div><div class="r"><b style="color:var(--bad)">${inr(p.od90)}</b><span class="pill ${p.maxAge>365?'p-bad':'p-warn'}">${p.maxAge} days</span></div></div>`).join('')||'<div class="sub">Nothing over 90 days. Well done.</div>'}
  <button class="btn ghost" data-go="collect">All my parties</button></div>`;},
+mysales(){if(!MYS)return '<div class="card"><div class="sub">Sales data is not available yet. It comes with the daily sync.</div></div>';
+ const f=state.msf||'all',q=(state.msq||'').toLowerCase();
+ const L=MYS.parties.filter(p=>(f==='all'||(f==='zero'?Math.abs(p.bal)<1:Math.abs(p.bal)>=1))&&(!q||(p.name+' '+p.city).toLowerCase().includes(q))).sort((a,b)=>b.sales-a.sales);
+ const cnt=k=>MYS.parties.filter(p=>k==='all'||(k==='zero'?Math.abs(p.bal)<1:Math.abs(p.bal)>=1)).length;
+ return `<div><h1>My parties & ledgers</h1><div class="sub">This financial year, from Pratham. Tap a party to open its full ledger (you can send it on WhatsApp).</div></div>
+ <div class="tiles"><div class="tile"><span class="k">Sales billed</span><span class="v">${inr(MYS.sales)}</span><span class="n">${num(MYS.bills)} bills</span></div><div class="tile"><span class="k">Paid up (zero dues)</span><span class="v">${cnt('zero')}</span><span class="n">of ${cnt('all')} parties</span></div></div>
+ <div class="seg">${[['all','All'],['zero','Zero dues'],['due','With dues']].map(([k,l])=>`<button data-msf="${k}" aria-pressed="${f===k}">${l} (${cnt(k)})</button>`).join('')}</div>
+ <input type="search" id="msq" placeholder="Search party or city" value="${esc(state.msq||'')}">
+ <div class="card">${L.slice(0,300).map(p=>`<div class="row click" data-ledpk="${esc(p.pk)}" tabindex="0"><div class="main"><div class="t">${esc(title(p.name))}</div><div class="s">${esc(title(p.city))} · sales ${inr(p.sales)} · ${p.bills} bills${p.last?' · last '+dmy(p.last):''}</div></div><div class="r">${Math.abs(p.bal)<1?'<span class="pill p-good">Paid up</span>':p.bal<0?'<span class="pill p-blue">Advance '+inr(-p.bal)+'</span>':'<b>'+inr(p.bal)+'</b>'}</div></div>`).join('')||'<div class="sub">No parties.</div>'}</div><div class="sub" id="msMsg"></div>`;},
 home(){const lbl=sales.map(r=>[MON[+r.ym.slice(5,7)-1],r.amt]);const best=lbl.reduce((a,b,i)=>b[1]>lbl[a][1]?i:a,0);
  const cols=['var(--good)','#5f9e78','var(--warn)','#d0703a','var(--bad)','#7a1f1f'];const posTot=aging.reduce((a,b)=>a+b[1],0)||1;
  return `<div><h1>Topller this year</h1><div class="sub">Financial year ${M.fyStart}–${String(M.fyStart+1).slice(2)}, from your Pratham data.</div></div>
@@ -3205,7 +3223,10 @@ function closeSheet(){document.getElementById('sheetBg').classList.remove('open'
 document.getElementById('sheetBg').onclick=e=>{if(e.target.id==='sheetBg')closeSheet();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
 function keep(id,set,view){const el=document.getElementById(id);if(!el)return;el.oninput=()=>{set(el.value);const p=el.selectionStart;go(view);const n=document.getElementById(id);n.focus();n.setSelectionRange(p,p);};}
-function bind(k){V.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='collect')state.age='all';go(b.dataset.go);});
+function bind(k){V.querySelectorAll('[data-msf]').forEach(b=>b.onclick=()=>{state.msf=b.dataset.msf;go('mysales');});
+ {const e=document.getElementById('msq');if(e)e.oninput=()=>{state.msq=e.value;clearTimeout(e._t);e._t=setTimeout(()=>go('mysales'),350);};}
+ V.querySelectorAll('[data-ledpk]').forEach(r=>{const op=async()=>{const w=window.open('','_blank');const u=await makeLedgerLink(r.dataset.ledpk);if(!u){if(w)w.close();const m=document.getElementById('msMsg');if(m)m.textContent='Could not open the ledger. Try again.';return;}if(w)w.location=u;else location.href=u;};r.onclick=op;r.onkeydown=e=>{if(e.key==='Enter')op();};});
+ V.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='collect')state.age='all';go(b.dataset.go);});
  V.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{state.age=b.dataset.tile;state.q='';state.agent='All';go('collect');});
  V.querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{state.age=b.dataset.age;go('collect');});
  V.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{if(b.dataset.rq==='continue')return rqShow(rqLoad());
